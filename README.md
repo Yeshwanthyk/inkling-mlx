@@ -2,7 +2,7 @@
 
 Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fateev’s `llm.asm/00-engine` handles HTTP, templates, streaming, cancellation and token accounting. LookAtMyQuant runs the model on the Mac GPU over Metal. A small Linux VM runs the x86-64 HTTP executable through Rosetta. The checkpoint stays on macOS.
 
-The tested configuration is pinned at [m4-pro-64k-ram-v1](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-64k-ram-v1). The prepared Mac runs the assembly service in the `inkling-local` tmux session. Attach with `tmux attach -t inkling-local` to see or stop it.
+The original 64K configuration is pinned at [m4-pro-64k-ram-v1](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-64k-ram-v1). The prepared Mac runs the assembly service in the `inkling-local` tmux session. Attach with `tmux attach -t inkling-local` to see or stop it.
 
 ## Run
 
@@ -18,6 +18,8 @@ pi --no-tools --no-mcp --model inkling-local/inkling-mini --thinking high
 For Pi coding tools, stop the assembly server with Ctrl-C in its terminal, then start `bin/serve --tools` on the same port. This mode uses LookAtMyQuant’s function-call grammar and OpenAI tool response parser. Select the same model in Pi. Run `pi --model inkling-local/inkling-mini --thinking high` to use its tools. A real Pi invocation used `read` to return an unpredictable value from a local file. [Tool-call proof](results/pi-read-tool.json). The assembly endpoint accepts named reasoning levels, defaults to high and accepts up to 8,192 generated tokens with the long-context build. Pi advertises a 73,728-token total window so a 65,536-token input has room for the full output allowance. Pi’s own history compaction may run earlier. Pass `--thinking medium` in Pi for medium effort. The output budget includes private reasoning. The adapter reserves up to 64 tokens for a visible answer near exhaustion.
 
 The launcher selects `models/inkling-5.4`. Set `INKLING_WEIGHTS="$PWD/models/inkling-2-mini"` to use the original flash-split quantization. The flash-split download is optional. Both artifacts hold the same 26.4B-parameter model architecture. Quantization affects answer quality as well as speed.
+
+The assembly launcher allows 1,280 decimal MB of exact retained state. A single 98,304-token document at medium reasoning used a 1.120 GB temporary checkpoint; the follow-up reused 98,240 tokens. The stock runtime read 158.0 fresh tokens/s with a 9.296 GB whole-service peak. The first answer took 637.7 s and the different follow-up took 7.3 s. For the previous cache budget pass `--inkling-prefix-cache-mb 1024`. Pi still has its verified 73,728-token total window. Use the assembly HTTP API for the 96K input profile. [96K stock run and full-budget replay](results/r2-stock-medium-98304-s31.json).
 
 ## M4 Pro performance
 

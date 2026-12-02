@@ -17,4 +17,4 @@ runpy.run_module("runtime_mlx.server", run_name="__main__")
 fi
 exec "$root/.venv/bin/python" "$root/llm.asm/00-engine/runtime/mlx/serve.py" \
     --model "$model" --model-id inkling-mini --port "$port" --prefill-step 64 \
-    --mlx-cache-mb 0 --inkling-prefix-cache --inkling-prefix-storage temporary-file "$@"
+    --mlx-cache-mb 0 --inkling-prefix-cache-mb 1280 --inkling-prefix-storage temporary-file "$@"
