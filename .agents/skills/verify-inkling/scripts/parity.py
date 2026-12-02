@@ -42,6 +42,7 @@ def check_case(model, ids):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, help="compare every case to this stock-runtime report")
+    parser.add_argument("--growth", action="store_true", help="also check full state after 4,097 and 8,193 input tokens")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.out.exists():
@@ -54,6 +55,12 @@ def main():
     # One full leading chunk covers state handoff. The tail spans all short-GEMM branches.
     tails = (1, 4, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
     records = [check_case(runtime.model.inner, ids[:64 + tail]) for tail in tails]
+    if args.growth:
+        long_ids = runtime.tokenizer.encode("The archive contains a red book and a green compass. " * 1024)
+        for length in (4097, 8193):
+            if len(long_ids) < length:
+                raise ValueError("tokenized growth fixture is too short")
+            records.append(check_case(runtime.model.inner, long_ids[:length]))
     report = dict(cases=records, mlx_active_after_cases_bytes=mx.get_active_memory(), **profile_identity(weights))
     if args.baseline:
         baseline = json.loads(args.baseline.read_text())

@@ -1,0 +1,141 @@
+{
+  "cases": [
+    {
+      "tokens": 65,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "7eda75becf5284e43498bfd1f67f2f9d4b2a5c77bbbc63ac9c73343fc4b1f75b",
+      "tensors_sha256": "a7f9394a632d9202bbb1f9a701ec307252c039ac49bf87d521321ea0755a9701",
+      "offsets_sha256": "c20e2c9889f37a8de83d7fe2da573b7bc00c61fe8992584248946e2dc614e88f"
+    },
+    {
+      "tokens": 68,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "7c63c6a97696bc590d177abcb8539a2437cfca2e277bb2ec2e66f01a2a3f50fe",
+      "tensors_sha256": "8739d2e53a0750c9c5caa7b0ad93df5cc0722b6b7d53ed1885e2983fd0532e57",
+      "offsets_sha256": "abcbe2a9cdeede51ed1ebaea3251dba62e3dbeb1427816ab28af92a53644d3a2"
+    },
+    {
+      "tokens": 72,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "7f98682e2aed6c7bd36c58c117714701990f2aa637ee18dfbdd69130eac4e7e9",
+      "tensors_sha256": "39a9a7a5624f41892470d2724305d3eb55a021d47c932c8d41b4c7ceb53f9b6c",
+      "offsets_sha256": "28dc7e2a7bfcc1e0895b5b5f9c44c61a97d0c2f1288c844442ed50955e5e2236"
+    },
+    {
+      "tokens": 73,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "f350ba89b0c32a22874a0a54cf42371ee41296f3eb2f50ff64a09909376f6b62",
+      "tensors_sha256": "0cbaa081e1e38c3ceb95f00ae7f947edf86f6b5c6390876395b13ea94fe2a44d",
+      "offsets_sha256": "167f46b7fce66ec96febc263532ac8661c65ba073c952cce8b25add68b5b9342"
+    },
+    {
+      "tokens": 79,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "91aee8d44ed4f5667667388f2b2f2395476d6f2e8f22c977a3d1ed8edb51ebda",
+      "tensors_sha256": "46035092f3875288d9cac3acff846289adb2bd558298eccb134e0a3d01b1295b",
+      "offsets_sha256": "e1fa99d753bd17b4462f458d4ca38f5e4c02cddef75785fd21400929ca5a93ac"
+    },
+    {
+      "tokens": 80,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "80d1fd124395502acbcf3366a5b59d684b94afdb5d73a9eda4a1d0583cab4808",
+      "tensors_sha256": "b3d5707d29a8edc0f1a6c64f4737a15e2ddbf6684d3cef6bad0f93ebf83b005c",
+      "offsets_sha256": "ab375137f027c14a149e77967451b29eaef65361f3a9a056038d44ecd7b0d590"
+    },
+    {
+      "tokens": 81,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "ef753561f262ee1f8927224cbbfa75b37c94b5c9502d42dde75ea4ed35f7d873",
+      "tensors_sha256": "1dae23585f5495f6cafeb11a8c87f56a19ab04343aa4fb8328e2d70a2377b385",
+      "offsets_sha256": "fae3fa9d4fa99a209689949eefe39b956f0ac75bfeb930d03b44c523a6eb0f5c"
+    },
+    {
+      "tokens": 95,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "c612462be7b9c209657f54547660a4862755b0d7b58fe4d42a2cca3d68ea874d",
+      "tensors_sha256": "7fdfd524d1db19da2013c26da4898fbf99aa2ead8690d3a28c5aa1e5b7dd60bf",
+      "offsets_sha256": "8899195a2bc790199f7b8acb1cfd01af9641bc4888546ca2727444fd2c6b8b3a"
+    },
+    {
+      "tokens": 96,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "ba1c3f0f0f9d35d315f056426f97fb856e426f51c4995cd638a62637ef4c39a2",
+      "tensors_sha256": "de1bad4ac3461045089588306bd017dfa187daf7af45499da1069ecaa57af5e7",
+      "offsets_sha256": "e238cc3964ee58769b8e5a181ec6c5775fa25c2e2bbbec65e8d33034a39272ee"
+    },
+    {
+      "tokens": 97,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "e791b1d6da6e10ee451707ef90e16b32366b974d22a5f91c7fe9d7561d79fce3",
+      "tensors_sha256": "196ad6d2b23fc5b639331ce180c27671d3830ffe2e3a34a09c60da839e5fa675",
+      "offsets_sha256": "a42877d63f2b54f00f6ad2dd641328638c9aa055a1d9dd2aed565f2cd4b4f720"
+    },
+    {
+      "tokens": 127,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "eed07e254b6a70faf3cbbd54958bf6c7a7c2e84c45f3499dc97a89be12bec961",
+      "tensors_sha256": "8ca58049ff98f2eb17c79f021aeb1c862ada3a3de8c8506bd63002d286de1892",
+      "offsets_sha256": "fc06a061e02b2606a2bdb84ae7a0a5c086af2b60baa4ea7952effe17bd04d82d"
+    },
+    {
+      "tokens": 128,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "7b25ee3e490d2745573e89ba200496dd525ac5100ae62daccf397e69d5e0e8f0",
+      "tensors_sha256": "8a4b02cab8f95ff5a15eaf758f4d0f04bef6c396b04f56cd4c63a6f71b2685f0",
+      "offsets_sha256": "ceae361b7f3814ffe82266159bae9777d05046b5f055100111dd068d706774e5"
+    },
+    {
+      "tokens": 129,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "a77c9e2b0cb48f36a8257d77c534adb166f14826f61169b30e21ead6b8acf06c",
+      "tensors_sha256": "98a70f07153d06894e6c90e60b5ebf4fd690c0339a9092a1a9ff074b067ee09a",
+      "offsets_sha256": "fe2dd74787e3cfeef94cacacfb0296da14f0110a024bda74a3c6287a26433b4b"
+    },
+    {
+      "tokens": 4097,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "e6175b85814b797f338b48ae3cfb29da594778fed6d5d80e62e1533f0708d942",
+      "tensors_sha256": "4ca8711627a96d7ba9d7fc1ea14ab461f2875dfcf90f8262a99795ca083010f1",
+      "offsets_sha256": "9f4b6c428bb844e6cb1221cf6df476b9014b4cdf3c43052c36daa9b392d72731"
+    },
+    {
+      "tokens": 8193,
+      "vocabulary": 200058,
+      "tensors": 248,
+      "logits": "f8094f0caead2864119b041d51ed28179a8826d1426756053567f102d29ed987",
+      "tensors_sha256": "31a25bcfecd4613b7c398214e06d41f2c99d909f2a08197e6143150f6023c472",
+      "offsets_sha256": "1f47eec267fad91d83f8efb1af66583695d5f94761fecd9615ddfd6f9db9db27"
+    }
+  ],
+  "mlx_active_after_cases_bytes": 5438485144,
+  "runtime_sha256": {
+    "inkling/model.py": "5ec48f73ccab912d0334a934b67b7753bd57eb7721300cb3a62e78f9ee49b159",
+    "inkling/generate.py": "92780237471a609f64078d14ced8806621da2844797835ca7dc010661963a289",
+    "inkling/fast_kernels.py": "67ad7d1856604d79ea17281c5468252fdc76cf1caa58c6c3109443eff90c6d7b",
+    "inkling/batch.py": "eef8504ff364d11616e41141f9c4b6cc94c9f5d9edcdce8beb57869ef9ee046f"
+  },
+  "source_sha256": {
+    "bin/serve": "cb3e44dcf1858e3e02c107e99a6d8a79f03e61ac339e1caf5df744fd8257adb8",
+    "llm.asm/00-engine/runtime/mlx/serve.py": "2f2a4cea8d4cd2549128c5f26b3d4bf6a4e4cc3671ef6630eb03bc0478be3be3",
+    "llm.asm/00-engine/runtime/mlx/adapter.py": "5b79cd28a74596d07cc6240176680cba9a52131a57a08be150bc362d76c76d23",
+    "llm.asm/00-engine/runtime/mlx/inkling_cache.py": "a21cac599ec56b4fe20c80ba9fdc5703ffc5be3c651443f62cde36b95077e5ba",
+    "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long": "d6bffefc0261887eece45ac690858322a829168f386919b9143ed6aab8f92f11"
+  },
+  "model_manifest_sha256": "d4df32221d66121324e03aad06d72a67bed185df317920bf55368a899e46d6c0",
+  "matched": true,
+  "baseline_sha256": "703ba542f3abc351a3ba326558da6d94f21ced19954e82c25fd9a7425297da95"
+}

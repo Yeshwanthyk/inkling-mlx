@@ -1,0 +1,19 @@
+--- a/runtime_mlx/inkling/generate.py
++++ b/runtime_mlx/inkling/generate.py
+@@ -130,2 +130,4 @@
+         raise ValueError("prompt must contain at least one token")
++    # Reserve only the known global Q4 prompt span; sliding windows grow independently.
++    cache.global_kv_reserve = pos0 + n if n >= 4096 else 0
+     step = _prefill_step(n, prefill_chunk)
+@@ -148,2 +150,3 @@
+                 cache.trim_sliding()
++            cache.global_kv_reserve = 0
+             return out, cache, taps, pos0 + start
+--- a/runtime_mlx/inkling/model.py
++++ b/runtime_mlx/inkling/model.py
+@@ -691,3 +691,4 @@
+                 if buffer is None or need > buffer.shape[2]:
+-                    capacity = ((need + 255) // 256) * 256
++                    target = max(need, getattr(self, "global_kv_reserve", 0)) if mode == "q4" else need
++                    capacity = ((target + 255) // 256) * 256
+                     larger = mx.zeros((*new.shape[:2], capacity, new.shape[-1]), dtype=new.dtype)

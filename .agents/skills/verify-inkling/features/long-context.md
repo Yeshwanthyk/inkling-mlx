@@ -49,3 +49,7 @@ Use `trial.py --memory-mb 6200` or `sweep.py --memory-mb 6200` to test the publi
 
 
 To use the qualified copy for interactive Pi chat, stop the running assembly listener in its owning terminal, then launch `PYTHONPATH="$variant" bin/serve` from this checkout. On the prepared Mac the tested copy is also available at `$PWD/.local/prefill-reference`. Pi uses the same model ID. Run plain `bin/serve` to restore the locked upstream runtime.
+
+For the 131,072-token trial, use `--tokens 131072 --prefix-mb 1536 --step 64 --service-memory --retry-output-tokens 8192`. The harness verifies that the public API and decoder agree on the number of cached tokens. Both the new question and the replay must reuse the original document up to one prefill chunk and its editable tail. A hit on the chat template alone fails this check.
+
+For changes to cache capacity, add `--growth` to **both** parity captures. This also compares final-token logits, full physical state and logical offsets after 4,097 and 8,193 tokens, crossing the 256-token allocation boundary. Use the same prompt lengths on both sides; retain the short kernel-boundary cases. Include a real fresh/follow-up HTTP trial at 64K before choosing a growth policy.

@@ -39,7 +39,7 @@ To sweep several chunk sizes on one GPU, run:
   --tokens 16384 --effort high --seed 21 --steps 256 128 64 32 --dir .local/sweep-16k
 ```
 
-The command starts one server at a time, retains successful and failed measurements, and ranks matching runs. Repeating the same command resumes completed profiles. Use a fresh directory after changing weights or serving code. An incomplete report or a launch error remains available for diagnosis. The TSV goes to stdout and trial progress goes to stderr. Promote the best passing setting to 65,536 tokens, then exercise a second seed and the other effort. Both drivers select a 1,280 MB checkpoint budget for the 98,304-token HTTP trial. Shorter trials retain the original 1,024 MB comparison budget. Use `--prefix-mb` to override either explicitly.
+The command starts one server at a time, retains successful and failed measurements, and ranks matching runs. Repeating the same command resumes completed profiles. Use a fresh directory after changing weights or serving code. An incomplete report or a launch error remains available for diagnosis. The TSV goes to stdout and trial progress goes to stderr. Promote the best passing setting to 65,536 tokens, then exercise a second seed and the other effort. Both drivers select checkpoint budgets of 1,280 MB at 98,304 tokens and 1,536 MB at 131,072 tokens. Shorter trials use 1,024 MB. Set `--prefix-mb` for a matched budget comparison.
 
 ## Evidence
 

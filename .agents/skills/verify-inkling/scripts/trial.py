@@ -18,13 +18,14 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[4]
 PY = ROOT / ".venv/bin/python"
 TESTS = ROOT / "llm.asm/00-engine/tests"
+CONTEXT_LENGTHS = (4096, 16384, 32768, 65536, 98304, 131072)
 
 
 def prefix_budget_mb(tokens, override):
-    """Use the qualified 96K snapshot budget and preserve the original shorter-context controls."""
+    """Keep enough room for one long file checkpoint while preserving shorter-context controls."""
     if override is not None:
         return override
-    return 1280 if tokens == 98304 else 1024
+    return {98304: 1280, 131072: 1536}.get(tokens, 1024)
 
 
 def profile_identity(model):
@@ -102,6 +103,11 @@ def measure(args, pid, url, model, output_tokens, follow_up):
     return run["benchmark"], memory
 
 
+def prefix_hit(response, stats, minimum):
+    reported = response["usage"]["prompt_tokens_details"]["cached_tokens"]
+    return minimum <= reported < stats["prompt_tokens"] and reported == stats["prompt_cached_tokens"]
+
+
 def finish_service_sample(proc, path, report):
     try:
         status = proc.wait(timeout=10)
@@ -121,12 +127,12 @@ def main():
                     help="replay the original document after its follow-up with this output allowance")
     ap.add_argument("--service-memory", action="store_true", help="also sample MLX, the HTTP VM, Lima and SSH together")
     ap.add_argument("--port", type=int, default=0, help="an unused loopback port; default picks one")
-    ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536, 98304), default=16384)
+    ap.add_argument("--tokens", type=int, choices=CONTEXT_LENGTHS, default=16384)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--step", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), default="high")
     ap.add_argument("--storage", choices=("memory", "temporary-file"), help="default follows bin/serve")
-    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (96K: 1280, shorter: 1024)")
+    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (128K: 1536, 96K: 1280, shorter: 1024)")
     ap.add_argument("--memory-mb", type=int, help="set the optional MLX scheduling guideline in decimal MB")
     ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--out", type=Path, required=True)
@@ -168,10 +174,13 @@ def main():
                     report["retry"] = dict(output_tokens=args.retry_output_tokens, response=retry, memory=retry_memory)
             log.seek(0)
             rows = [json.loads(line[8:]) for line in log if line.startswith("Inkling {")]
+            # A hit on the short chat template alone would look fast in token accounting
+            # while replaying the whole document. Allow the editable tail and one chunk.
+            minimum = report["minimum_reused_tokens"] = max(1, args.tokens - args.step - 33)
             if args.retry_output_tokens:
                 retry_stats = report["retry"]["runtime"] = rows.pop()
                 report["retry"]["passed"] = bool(retry["correct"] and retry_stats["prompt_tokens"] == args.tokens
-                        and retry_stats["prompt_cached_tokens"] > 0 and retry_memory["worst_pressure"]["level"] == 1)
+                        and prefix_hit(retry, retry_stats, minimum) and retry_memory["worst_pressure"]["level"] == 1)
             fresh, follow = report["runtime"] = rows[-2:]
             if fresh["prompt_tokens"] != args.tokens or follow["prompt_tokens"] != case["follow_up"]["usage"]["prompt_tokens"]:
                 raise RuntimeError("runtime timings do not match both client requests")
@@ -181,7 +190,8 @@ def main():
             stored = storage == "memory" or (follow["retained_file_bytes"] > 0 and follow["checkpoint_file_fallbacks"] == 0)
             rate = report["fresh_input_tok_s"] = args.tokens / fresh["prompt_s"]
             report["passed"] = bool(case["correct"] and case["follow_up"]["correct"] and rate >= 100
-                                    and fresh["prompt_cached_tokens"] == 0 and follow["prompt_cached_tokens"] > 0
+                                    and fresh["prompt_cached_tokens"] == case["usage"]["prompt_tokens_details"]["cached_tokens"] == 0
+                                    and prefix_hit(case["follow_up"], follow, minimum)
                                     and stored and memory["worst_pressure"]["level"] == 1
                                     and (not args.retry_output_tokens or report["retry"]["passed"]))
     except Exception as error:

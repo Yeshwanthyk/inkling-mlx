@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from trial import prefix_budget_mb, profile_identity
+from trial import CONTEXT_LENGTHS, prefix_budget_mb, profile_identity
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -16,13 +16,13 @@ ROOT = HERE.parents[3]
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--steps", nargs="+", type=int, required=True)
-    ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536, 98304), required=True)
+    ap.add_argument("--tokens", type=int, choices=CONTEXT_LENGTHS, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), required=True)
     ap.add_argument("--memory-mb", type=int, help="set the optional MLX scheduling guideline in decimal MB")
     ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--storage", choices=("memory", "temporary-file"), default="temporary-file")
-    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (96K: 1280, shorter: 1024)")
+    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (128K: 1536, 96K: 1280, shorter: 1024)")
     ap.add_argument("--output-tokens", type=int, default=2048)
     ap.add_argument("--dir", required=True, type=Path, help="fresh or interrupted sweep directory")
     args = ap.parse_args()
