@@ -1,0 +1,174 @@
+{
+  "passed": true,
+  "effort": "high",
+  "seed": 41,
+  "tokens": 65536,
+  "step": 64,
+  "output_tokens": 2048,
+  "prefix_mb": 1024,
+  "allocator_mb": 0,
+  "global_kv": "q4",
+  "model": "inkling-5.4",
+  "commit": "b80a3b204773c9b1ab3f2e706a27eb8d549cc6c8",
+  "platform": {
+    "chip": "Apple M4 Pro",
+    "ram_bytes": 25769803776,
+    "macos": "26.6",
+    "power": "Now drawing from 'AC Power'",
+    "mlx": "0.32.5"
+  },
+  "source_sha256": {
+    "bin/serve": "b72e3f37d9c68c608f8057dad731c0cccc19a034c0645cd7ef48d6334507c32c",
+    "llm.asm/00-engine/runtime/mlx/serve.py": "ef8e66b5ff080519361a021c49b1e3904c1a4906d0441adfb6700cbcfa855eca",
+    "llm.asm/00-engine/runtime/mlx/adapter.py": "5b79cd28a74596d07cc6240176680cba9a52131a57a08be150bc362d76c76d23",
+    "llm.asm/00-engine/runtime/mlx/inkling_cache.py": "a21cac599ec56b4fe20c80ba9fdc5703ffc5be3c651443f62cde36b95077e5ba",
+    "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long": "d6bffefc0261887eece45ac690858322a829168f386919b9143ed6aab8f92f11"
+  },
+  "model_manifest_sha256": "d4df32221d66121324e03aad06d72a67bed185df317920bf55368a899e46d6c0",
+  "response": {
+    "family": "inkling",
+    "seed": 41,
+    "usage": {
+      "prompt_tokens": 65536,
+      "completion_tokens": 2048,
+      "total_tokens": 67584,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "reply": "202580, 751433, 369381",
+    "wall_s": 472.3260887081269,
+    "bytes": 282258,
+    "ttft_s": 468.44431970804,
+    "events": 10,
+    "visible_tokens": 10,
+    "total_tokens_per_s": 4.3359874649345445,
+    "visible_tokens_per_s": 20.10966470962373,
+    "decode_tokens_per_s": null,
+    "reasoning_effort": "high",
+    "correct": true,
+    "expected": [
+      "202580",
+      "751433",
+      "369381"
+    ],
+    "follow_up": {
+      "family": "inkling",
+      "seed": 41,
+      "usage": {
+        "prompt_tokens": 65574,
+        "completion_tokens": 160,
+        "total_tokens": 65734,
+        "prompt_tokens_details": {
+          "cached_tokens": 65472
+        }
+      },
+      "reply": "Sana Iqbal",
+      "wall_s": 8.896935584023595,
+      "bytes": 282438,
+      "ttft_s": 8.640664000064135,
+      "events": 4,
+      "visible_tokens": 4,
+      "total_tokens_per_s": 17.983720179711675,
+      "visible_tokens_per_s": 20.489173280178772,
+      "decode_tokens_per_s": null,
+      "question": "Who recorded the cycles in archive entry 99227? Reply with just the person's full name.",
+      "expected": "Sana Iqbal",
+      "correct": true
+    }
+  },
+  "memory": {
+    "idle_gb": 5.881,
+    "peak_gb": 8.236,
+    "end_gb": 5.933,
+    "samples": 2318,
+    "worst_pressure": {
+      "level": 1,
+      "name": "normal"
+    },
+    "pressure_samples": {
+      "normal": 2318
+    }
+  },
+  "runtime": [
+    {
+      "mode": "serial",
+      "prompt_tokens": 65536,
+      "prompt_cached_tokens": 0,
+      "tokens": 2047,
+      "generated_tokens": 2048,
+      "prompt_s": 372.2003,
+      "rounds_s": 100.052,
+      "decode_tok_s": 20.46,
+      "median_step_ms": 48.87,
+      "temp": 0.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "thinking_capped": true,
+      "thinking_tokens": 1961,
+      "active_gb": 6.275,
+      "peak_gb": 7.775,
+      "retained_prefix_bytes": 817790720,
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 817548259,
+      "checkpoint_bytes_written": 817548259,
+      "checkpoint_file_fallbacks": 0,
+      "retained_prefixes": 1,
+      "peak_mlx_gb": 7.775
+    },
+    {
+      "mode": "serial",
+      "prompt_tokens": 65574,
+      "prompt_cached_tokens": 65472,
+      "tokens": 160,
+      "generated_tokens": 161,
+      "prompt_s": 1.0266,
+      "rounds_s": 7.8072,
+      "decode_tok_s": 20.49,
+      "median_step_ms": 48.48,
+      "temp": 0.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "thinking_capped": false,
+      "thinking_tokens": 150,
+      "active_gb": 6.26,
+      "peak_gb": 7.177,
+      "retained_prefix_bytes": 817790720,
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 817548259,
+      "checkpoint_bytes_written": 817548259,
+      "checkpoint_file_fallbacks": 0,
+      "retained_prefixes": 1,
+      "peak_mlx_gb": 7.177
+    }
+  ],
+  "storage": "temporary-file",
+  "fresh_input_tok_s": 176.07723583242677,
+  "service_memory": {
+    "sample_period_s": 0.2,
+    "samples": 2318,
+    "first_gb": {
+      "mlx": 5.8806,
+      "vm": 0.399,
+      "lima": 0.0555,
+      "ssh": 0.0025,
+      "total": 6.3377
+    },
+    "peak_gb": {
+      "mlx": 8.1773,
+      "vm": 0.3991,
+      "lima": 0.0629,
+      "ssh": 0.0029,
+      "total": 8.6422
+    },
+    "last_gb": {
+      "mlx": 5.9322,
+      "vm": 0.3991,
+      "lima": 0.0713,
+      "ssh": 0.0031,
+      "total": 6.4057
+    },
+    "unit": "decimal GB",
+    "scope": "Mac process footprints charged to the service"
+  }
+}

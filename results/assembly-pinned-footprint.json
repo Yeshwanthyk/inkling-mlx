@@ -1,0 +1,10 @@
+{
+  "phase": "during a fresh 65536-token real user request, medium effort",
+  "guest_mib": 384,
+  "source": "Linux /proc/PID/status for the Rosetta server serving inkling-mini",
+  "bytes": {
+    "VmSize": 493469696,
+    "VmHWM": 7618560,
+    "VmRSS": 7618560
+  }
+}
