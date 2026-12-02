@@ -20,3 +20,11 @@ Use `trial.py --service-memory` to sample the assembly service through a complet
 ```
 
 The sampler verifies the launcher path, finds the Rosetta VM process by its open Lima disk and follows the launcher's SSH child. It sums their macOS physical footprints and the Lima host agent’s in the same sample. The OS, benchmark client and Pi remain outside this service total.
+
+For a kernel or lifetime change, capture the stock runtime with
+`.venv/bin/python .agents/skills/verify-inkling/scripts/parity.py --out .local/stock-parity.json`.
+Run it again on the candidate with `--baseline .local/stock-parity.json --out .local/candidate-parity.json`.
+Each case starts with a full 64-token chunk. The trailing 1–65 tokens exercise projection dispatch boundaries. The verifier compares every final-token vocabulary logit, the KV and convolution tensors and their offsets, and L18 state if the checkpoint has it. Run this on the same Mac and MLX version. Pair it with the real HTTP trial to check cache restoration and generated answers.
+
+To probe 98,304 fresh tokens, use `--tokens 98304 --prefix-mb 1280 --step 64 --service-memory`.
+The extra budget allows the file-backed checkpoint to grow past the 64K profile’s 1,024 MB. Check the reported file bytes and the hit on the different follow-up question. Pi’s configured window is a separate limit.

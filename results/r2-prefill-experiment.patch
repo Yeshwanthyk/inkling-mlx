@@ -1,0 +1,17 @@
+--- a/runtime_mlx/inkling/model.py
++++ b/runtime_mlx/inkling/model.py
+@@ -2182,3 +2182,2 @@
+                 wo_c = L.o_stage.dequant_f16()
+-                loop_w_cache[i] = (wq_c, wo_c)
+             else:
+@@ -2214,3 +2213,3 @@
+                 msgs = block_attn_res_fused(self.message_in_q[loop_layer_idx], prev_blocks, prev_n, prev_h)  # [4, T, 2304]
+-                wq_c, wo_c = loop_w_cache[i] if cache_loop_w else (None, None)
++                wq_c, wo_c = (L.qkv_stage.dequant_f16(), L.o_stage.dequant_f16()) if cache_loop_w else (None, None)
+                 sh = share_loop_kv and (not L.is_sliding) and (not is_last_pass)
+--- a/runtime_mlx/inkling/generate.py
++++ b/runtime_mlx/inkling/generate.py
+@@ -154,2 +154,3 @@
+         mx.eval(*pending)
++        del pending
+         start = end

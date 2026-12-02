@@ -1,0 +1,72 @@
+"""Compare raw Metal logits and decoder state across prefill kernel boundaries."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import mlx.core as mx
+import numpy as np
+from runtime_mlx import Runtime
+from runtime_mlx.inkling.generate import _prefill
+
+from trial import ROOT, profile_identity
+
+
+def tensor_digest(arrays):
+    digest = hashlib.sha256()
+    for array in arrays:
+        host = np.ascontiguousarray(array)
+        digest.update(json.dumps([host.dtype.str, host.shape]).encode() + b"\n")
+        digest.update(memoryview(host).cast("B"))
+    return digest.hexdigest()
+
+
+def check_case(model, ids):
+    logits, state, _, _ = _prefill(model, ids, model.make_cache(), ordered=True, prefill_chunk=64)
+    mx.eval(logits, *state.state)
+    metadata = {name: getattr(state, name) for name in
+                ("seq_len", "router_mode", "kv_len", "kv_start", "kv_cap", "kv_is_sliding", "kv_k_bits", "kv_v_bits")}
+    arrays = list(state.state)
+    if state.l18_state is not None:
+        l18 = state.l18_state
+        metadata["l18"] = [l18.seen_model, l18.in_thinking, l18.prompt_h_count, l18.cached_prompt_e is not None]
+        arrays.append(l18.prompt_h_sum)
+        if l18.cached_prompt_e is not None:
+            arrays.append(l18.cached_prompt_e)
+    return dict(tokens=len(ids), vocabulary=logits.shape[-1], tensors=len(arrays),
+                logits=tensor_digest([logits]), tensors_sha256=tensor_digest(arrays),
+                offsets_sha256=hashlib.sha256(json.dumps(metadata, sort_keys=True).encode()).hexdigest())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", type=Path, help="compare every case to this stock-runtime report")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    if args.out.exists():
+        parser.error("choose a fresh output filename")
+    os.environ["LAMQ_GLOBAL_KV"] = "q4"
+    mx.set_cache_limit(0)
+    weights = Path(os.environ.get("INKLING_WEIGHTS", ROOT / "models/inkling-5.4")).resolve()
+    runtime = Runtime.load(weights)
+    ids = runtime.tokenizer.encode("The archive contains a red book and a green compass. " * 32)
+    # One full leading chunk covers state handoff. The tail spans all short-GEMM branches.
+    tails = (1, 4, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
+    records = [check_case(runtime.model.inner, ids[:64 + tail]) for tail in tails]
+    report = dict(cases=records, **profile_identity(weights))
+    if args.baseline:
+        baseline = json.loads(args.baseline.read_text())
+        if baseline["model_manifest_sha256"] != report["model_manifest_sha256"]:
+            parser.error("baseline uses a different weight manifest")
+        report["matched"] = records == baseline["cases"]
+        report["baseline_sha256"] = hashlib.sha256(args.baseline.read_bytes()).hexdigest()
+    with args.out.open("x") as out:
+        json.dump(report, out, indent=2)
+        out.write("\n")
+    print(f"{len(records)} shapes checked; {args.out}")
+    return int(report.get("matched") is False)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

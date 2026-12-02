@@ -4,7 +4,7 @@ import argparse
 import contextlib
 import hashlib
 import json
-from importlib import metadata
+from importlib import metadata, util
 import os
 from pathlib import Path
 import socket
@@ -23,7 +23,11 @@ TESTS = ROOT / "llm.asm/00-engine/tests"
 def profile_identity(model):
     files = ("bin/serve", "llm.asm/00-engine/runtime/mlx/serve.py", "llm.asm/00-engine/runtime/mlx/adapter.py",
              "llm.asm/00-engine/runtime/mlx/inkling_cache.py", "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long")
-    return dict(source_sha256={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files},
+    runtime = Path(util.find_spec("runtime_mlx").origin).parent
+    runtime_files = ("inkling/model.py", "inkling/generate.py", "inkling/fast_kernels.py", "inkling/batch.py")
+    return dict(runtime_sha256={name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                                for name in runtime_files},
+                source_sha256={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files},
                 model_manifest_sha256=hashlib.sha256((model / "manifest.json").read_bytes()).hexdigest())
 
 
@@ -108,7 +112,7 @@ def main():
                     help="replay the original document after its follow-up with this output allowance")
     ap.add_argument("--service-memory", action="store_true", help="also sample MLX, the HTTP VM, Lima and SSH together")
     ap.add_argument("--port", type=int, default=0, help="an unused loopback port; default picks one")
-    ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536), default=16384)
+    ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536, 98304), default=16384)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--step", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), default="high")

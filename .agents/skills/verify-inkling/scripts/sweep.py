@@ -16,7 +16,7 @@ ROOT = HERE.parents[3]
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--steps", nargs="+", type=int, required=True)
-    ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536), required=True)
+    ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536, 98304), required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), required=True)
     ap.add_argument("--allocator-mb", type=int, default=0)
