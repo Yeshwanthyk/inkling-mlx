@@ -2,9 +2,11 @@
 bounded replayed tail, and the prompt's native prefill chunk partition.
 
 The cache imports the packed decoder, so this loads `mlx`; the model and cache states are
-stubs, so nothing is evaluated on the GPU and no endpoint is contacted.
+stubs for the policy tests. The file round trip uses native decoder state on MLX’s CPU stream.
 """
 from array import array
+import os
+from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
 import sys
@@ -208,9 +210,50 @@ def check_advanced_anchor():
     cache = new_cache()
     run(cache, document(1156))
     old_end = len(cache.entries[0].tokens)
+    reused, state = run(cache, document(1456))
+    assert reused == old_end and len(cache.entries[0].tokens) == old_end
+    assert state.chunks == fresh_chunks(document(1456))
     reused, _ = run(cache, document(1700))
     assert reused == old_end
     assert len(cache.entries) == 1 and len(cache.entries[0].tokens) > old_end
+
+
+def test_file_checkpoint():
+    import mlx.core as mx
+    from runtime_mlx.inkling.model import Inkling2Cache
+    from runtime_mlx.inkling.split import L18State
+
+    with mx.stream(mx.cpu):
+        state = Inkling2Cache(SimpleNamespace(total_visits=2, use_fast_metal=True))
+        state.kv_u8[0] = mx.arange(32, dtype=mx.uint8).reshape(1, 1, 8, 4)
+        state.kv_q4_sc[0] = mx.array([0.5, 1.25], dtype=mx.float16)
+        state.kv_f16[1] = mx.arange(12, dtype=mx.float16)
+        state.conv_states[1][2] = mx.array([0.125, -3.75])
+        state.seq_len = 1030
+        state.kv_len = [8, 12]
+        state.router_mode = "he"
+        state.l18_state = L18State(4)
+        state.l18_state.prompt_h_sum[:] = [1, 2, 3, 4]
+        state.l18_state.prompt_h_count = 7
+        cache = inkling_cache.InklingPrefixCache(MODEL, 8, "temporary-file")
+        snap = cache.save(document(1030), 1024, state, None)
+        assert 0 < cache.file_bytes == cache.file_bytes_written and cache.file_fallbacks == 0
+        assert os.fstat(snap.state.file.fileno()).st_nlink == 0
+        a, b = snap.state.clone(), snap.state.clone()
+        for original, restored in zip(state.state, a.state, strict=True):
+            assert original.dtype == restored.dtype and original.shape == restored.shape
+            assert mx.array_equal(original, restored).item()
+        a.kv_u8[0][0, 0, 0, 0] = 255
+        a.kv_len[0] = 0
+        a.l18_state.prompt_h_sum[0] = 99
+        assert b.kv_u8[0][0, 0, 0, 0].item() == 0 and b.kv_len == [8, 12]
+        assert b.seq_len == 1030 and b.router_mode == "he"
+        assert b.l18_state.prompt_h_sum.tolist() == [1, 2, 3, 4] and b.l18_state.prompt_h_count == 7
+        with patch.object(inkling_cache, "TemporaryFile", side_effect=OSError("volume full")):
+            fallback = cache.save(document(2000), 1792, state, snap)
+        assert cache.file_bytes == 0 and cache.file_fallbacks == 1
+        assert fallback.state.clone().router_mode == "he"
+        print("PASS exact native KV, convolution and L18 reloads, anonymous file, independent retries and RAM fallback")
 
 
 @patch.object(inkling_cache, "_prefill", fake_prefill)
@@ -232,3 +275,4 @@ def test_cache_contract():
 
 if __name__ == "__main__":
     test_cache_contract()
+    test_file_checkpoint()

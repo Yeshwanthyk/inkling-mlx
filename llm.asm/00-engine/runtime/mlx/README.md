@@ -8,8 +8,8 @@ Run these commands from the directory containing `llm.asm`, `.venv` and `models/
 
 ```sh
 LAMQ_SPLIT_CACHE_MB=256 LAMQ_GLOBAL_KV=q4 .venv/bin/python llm.asm/00-engine/runtime/mlx/serve.py \
-  --model models/inkling-5.4 --model-id inkling-mini --port 8080 --prefill-step 256 --mlx-cache-mb 128 \
-  --inkling-prefix-cache
+  --model models/inkling-5.4 --model-id inkling-mini --port 8080 --prefill-step 64 --mlx-cache-mb 128 \
+  --inkling-prefix-cache --inkling-prefix-storage temporary-file
 ```
 
 ```sh
@@ -47,7 +47,7 @@ The long-context build accepts a 2 MiB HTTP body and a rendered prompt up to 2 M
 
 `--prefix-cache-mb 512` enables one reusable checkpoint with a 512 MB budget for its MLX layer state. The default is zero to release the completed request's state. A hit requires an exact token prefix. The checkpoint includes both attention and recurrent layers, and the server reports the actual skipped tokens in `usage.prompt_tokens_details.cached_tokens`. A changed prefix starts fresh. The budget applies to the retained checkpoint. Active request memory, token IDs, weights and the VM use additional memory.
 
-For Inkling, `--inkling-prefix-cache` gives the process 1,024 decimal MB for exact checkpoints. Use `--inkling-prefix-cache-mb N` to change the budget. The server can reuse a document anchor for an edited question and reports exactly how many tokens it skipped. The cache is process-local and optional. `LAMQ_GLOBAL_KV=q4` selects LookAtMyQuant’s 4-bit global attention cache. `LAMQ_SPLIT_CACHE_MB` caps the separate on-demand expert store in the flash-split checkpoint. `--mlx-cache-mb` sets the decimal MB of reusable allocation buffers across MLX operations. Each setting controls a different source of memory use.
+For Inkling, `--inkling-prefix-cache` gives the process 1,024 decimal MB for exact checkpoints. Use `--inkling-prefix-cache-mb N` to change the budget. Long prompts keep one checkpoint near the end on a prefill chunk boundary. Short follow-ups reuse it until the checkpoint can advance by at least 512 tokens. An edit before the retained prefix requires a fresh prefill. The server reports the exact number of tokens it skipped. The cache is process-local and optional. With `--inkling-prefix-storage temporary-file`, snapshots of at least 1,024 tokens store the native tensors in an unlinked temporary file. Tensor shapes, dtypes, router, convolution and L18 state survive a restore. Eviction and process exit release the files. Short snapshots stay in RAM. The byte budget counts logical state, including token IDs. The log reports file bytes, total writes and any fallback to RAM. Pass `--inkling-prefix-storage memory` for RAM-only checkpoints. `LAMQ_GLOBAL_KV=q4` selects LookAtMyQuant’s 4-bit global attention cache. `LAMQ_SPLIT_CACHE_MB` caps the separate on-demand expert store in the flash-split checkpoint. `--mlx-cache-mb` sets the decimal MB of reusable allocation buffers across MLX operations. Each setting controls a different source of memory use.
 
 The assembly renderer supports plain system, user and assistant messages with string content and assistant reasoning history. It accepts the named `reasoning_effort` levels in the pinned template and defaults to high. `--max-thinking-tokens 16` caps internal reasoning for latency-sensitive requests. With the default, reasoning can use the requested output budget apart from a small reserve of at most 64 tokens for the visible answer. The SSE stream carries visible answer text. Completion usage includes generated grammar and reasoning tokens. The host log records prompt time, generated-token throughput and peak MLX allocations without logging chat content.
 

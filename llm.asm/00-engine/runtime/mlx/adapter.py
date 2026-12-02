@@ -88,7 +88,7 @@ def qwen_backend(model_path, prefill_step, kv_bits, prefix_cache_mb):
     return tokenizer, context_limit, begin
 
 
-def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit):
+def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage):
     from runtime_mlx import Runtime
     from runtime_mlx.inkling import stream_serial
     from inkling_cache import InklingPrefixCache
@@ -101,7 +101,7 @@ def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit):
     window = config["text_config"]["model_max_length"]
     inner = rt.model.inner
     split = inner.split
-    cache = InklingPrefixCache(inner, prefix_cache) if prefix_cache else None
+    cache = InklingPrefixCache(inner, prefix_cache, prefix_storage) if prefix_cache else None
 
     def begin(ids, limit, temperature):
         # The v1 protocol reports reuse before NEXT performs the actual prefill.
@@ -148,6 +148,9 @@ def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit):
                     split.router_mode_override = previous_router
                 if stats:
                     stats["retained_prefix_bytes"] = cache.nbytes if cache is not None else 0
+                    if cache is not None:
+                        stats.update(prefix_storage=cache.storage, retained_file_bytes=cache.file_bytes,
+                                     checkpoint_bytes_written=cache.file_bytes_written, checkpoint_file_fallbacks=cache.file_fallbacks)
                     stats["retained_prefixes"] = len(cache.entries) if cache is not None else 0
                     stats["peak_mlx_gb"] = round(mx.get_peak_memory() / 1e9, 3)
                     print("Inkling " + json.dumps(stats), file=sys.stderr, flush=True)
@@ -165,10 +168,10 @@ def model_family(model_path):
 
 
 def serve(source, sink, model_path, prefill_step=512, kv_bits=None, prefix_cache_mb=0,
-          inkling_prefix_cache_mb=0, max_thinking_tokens=None):
+          inkling_prefix_cache_mb=0, max_thinking_tokens=None, inkling_prefix_storage="memory"):
     if model_family(model_path) == "inkling":
         tokenizer, context_limit, begin = inkling_backend(model_path, prefill_step, inkling_prefix_cache_mb,
-                                                          max_thinking_tokens)
+                                                          max_thinking_tokens, inkling_prefix_storage)
     else:
         tokenizer, context_limit, begin = qwen_backend(model_path, prefill_step, kv_bits, prefix_cache_mb)
     generator = active = None

@@ -29,6 +29,8 @@ def main():
                         help="Retain exact Inkling prefixes within a 1024 MB budget")
     parser.add_argument("--inkling-prefix-cache-mb", type=int, dest="inkling_prefix_cache_mb",
                         help="Budget for reusable Inkling snapshots in decimal MB")
+    parser.add_argument("--inkling-prefix-storage", choices=("memory", "temporary-file"), default="memory",
+                        help="Store long Inkling checkpoints in RAM or in a private temporary file")
     parser.add_argument("--max-thinking-tokens", type=int, help="Inkling reasoning budget before the final answer")
     parser.add_argument("--mlx-cache-mb", type=int, help="Limit MLX reusable allocation buffers (decimal MB)")
     args = parser.parse_args()
@@ -39,7 +41,7 @@ def main():
     family = model_family(args.model)
     if family == "inkling" and (args.kv_bits or args.prefix_cache_mb):
         parser.error("--kv-bits and --prefix-cache-mb apply to Qwen models")
-    if family != "inkling" and (args.inkling_prefix_cache_mb or args.max_thinking_tokens is not None):
+    if family != "inkling" and (args.inkling_prefix_cache_mb or args.max_thinking_tokens is not None or args.inkling_prefix_storage != "memory"):
         parser.error("--inkling-prefix-cache and --max-thinking-tokens require an Inkling model")
     if args.max_thinking_tokens is not None and args.max_thinking_tokens < 0:
         parser.error("thinking budget must be nonnegative")
@@ -87,7 +89,7 @@ def main():
             try:
                 with host_sock.makefile("rb") as source, host_sock.makefile("wb") as sink:
                     serve(source, sink, args.model, args.prefill_step, args.kv_bits, args.prefix_cache_mb,
-                          args.inkling_prefix_cache_mb, args.max_thinking_tokens)
+                          args.inkling_prefix_cache_mb, args.max_thinking_tokens, args.inkling_prefix_storage)
             finally:
                 host_sock.close()
                 try:

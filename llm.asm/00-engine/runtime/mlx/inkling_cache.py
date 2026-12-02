@@ -1,12 +1,66 @@
 """Byte-bounded, process-local checkpoints for Inkling's serial MLX decoder."""
 from array import array
+from copy import copy
 from dataclasses import dataclass
+from tempfile import TemporaryFile
+
+import mlx.core as mx
+from mlx.utils import tree_map
 
 from runtime_mlx.inkling.generate import _prefill
 
 # Prompt tokens kept behind the checkpoint so an editable tail stays cheap. A fresh
 # document leaves at most `TAIL_TOKENS + chunk` tokens to replay at its original end.
 TAIL_TOKENS = 32
+# A short follow-up can cross the next chunk boundary by just a few tokens.
+# The old prefix stays exact; replacing it would copy the entire decoder state.
+MIN_CHECKPOINT_ADVANCE = 512
+
+
+@dataclass(frozen=True)
+class TensorSlot:
+    name: str
+
+
+class FileCheckpoint:
+    """Keep the native clone's layout and scalar state, with its MLX tensor bytes in one file.
+
+    Restoring rebuilds fresh containers. The decoder config is shared, and its mutable
+    per-request L18 state gets a new copy, as in the pinned runtime's in-memory clone.
+    """
+
+    def __init__(self, isolated_state):
+        tensors = {}
+
+        def archive(value):
+            if isinstance(value, mx.array):
+                name = str(len(tensors))
+                tensors[name] = value
+                return TensorSlot(name)
+            return value
+
+        template = tree_map(archive, vars(isolated_state))
+        # macOS unlinks the scratch file immediately. Closing the last handle releases it.
+        self.file = TemporaryFile()
+        try:
+            mx.save_safetensors(self.file, tensors)
+            self.nbytes = self.file.tell()
+        except BaseException:
+            self.file.close()
+            raise
+        self.template = isolated_state
+        self.template.__dict__ = template
+
+    def clone(self):
+        self.file.seek(0)
+        tensors = mx.load(self.file, format="safetensors")
+        restored = copy(self.template)
+        restored.__dict__ = tree_map(lambda value: tensors[value.name] if isinstance(value, TensorSlot) else value,
+                                     vars(self.template))
+        if restored.l18_state is not None:
+            restored.l18_state = restored.l18_state.clone()
+        mx.eval(*restored.state)
+        return restored
 
 
 @dataclass(eq=False)
@@ -23,19 +77,28 @@ class InklingPrefixCache:
     The checkpoint sits on a prefill chunk boundary just before the editable tail, so it
     never splits the prompt's native chunk partition. Because that boundary is aligned,
     the retained state is a function of the token prefix alone: a retry can replay the
-    short tail. An appended turn advances that checkpoint and returns the memory
-    previously occupied by its ancestor.
+    short tail. Short turns reuse that checkpoint. Once the prefix advances by 512 tokens,
+    the new checkpoint replaces its ancestor.
     """
 
-    def __init__(self, model, budget_mb):
+    def __init__(self, model, budget_mb, storage="memory"):
         self.model = model
         self.max_bytes = budget_mb * 1_000_000
+        if storage not in ("memory", "temporary-file"):
+            raise ValueError("unknown Inkling prefix storage")
+        self.storage = storage
+        self.file_bytes_written = 0
+        self.file_fallbacks = 0
         self.entries = []
         self.router = None
 
     @property
     def nbytes(self):
         return sum(s.size for s in self.entries)
+
+    @property
+    def file_bytes(self):
+        return sum(s.state.nbytes for s in self.entries if isinstance(s.state, FileCheckpoint))
 
     def match(self, ids):
         tokens = memoryview(array("I", ids))
@@ -44,6 +107,9 @@ class InklingPrefixCache:
                    key=lambda s: len(s.tokens), default=None)
 
     def save(self, ids, end, state, previous):
+        if (previous is not None and len(previous.tokens) >= MIN_CHECKPOINT_ADVANCE
+                and end - len(previous.tokens) < MIN_CHECKPOINT_ADVANCE):
+            return previous
         tokens = array("I", ids[:end])
         size = sum(a.nbytes for a in state.state) + len(tokens) * tokens.itemsize
         if state.l18_state is not None:
@@ -58,7 +124,15 @@ class InklingPrefixCache:
             self.entries.remove(previous)
         while self.entries and (self.nbytes + size > self.max_bytes or len(self.entries) >= 4):
             self.entries.pop(0)
-        snapshot = Snapshot(tokens, self.router, state.clone(), size)
+        saved = state.clone()
+        if self.storage == "temporary-file" and end >= 1024:
+            try:
+                saved = FileCheckpoint(saved)
+                self.file_bytes_written += saved.nbytes
+            except (OSError, RuntimeError):
+                # An unavailable scratch volume still permits an exact RAM checkpoint.
+                self.file_fallbacks += 1
+        snapshot = Snapshot(tokens, self.router, saved, size)
         self.entries.append(snapshot)
         return snapshot
 
@@ -71,7 +145,12 @@ class InklingPrefixCache:
             self.entries.remove(hit)
             self.entries.append(hit)
         reused = len(hit.tokens) if hit else 0
-        state = hit.state.clone() if hit else m.make_cache()
+        try:
+            state = hit.state.clone() if hit else m.make_cache()
+        except (OSError, RuntimeError):
+            if hit is not None and isinstance(hit.state, FileCheckpoint):
+                self.entries.remove(hit)
+            raise
         start = reused
         end = len(ids) - 1
 
