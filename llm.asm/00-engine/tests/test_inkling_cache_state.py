@@ -243,6 +243,10 @@ def test_file_checkpoint():
         for original, restored in zip(state.state, a.state, strict=True):
             assert original.dtype == restored.dtype and original.shape == restored.shape
             assert mx.array_equal(original, restored).item()
+        # The live decoder may advance immediately after the synchronous file write.
+        state.kv_u8[0][0, 0, 0, 0] = 17
+        state.kv_len[0] = 3
+        state.l18_state.prompt_h_sum[0] = 42
         a.kv_u8[0][0, 0, 0, 0] = 255
         a.kv_len[0] = 0
         a.l18_state.prompt_h_sum[0] = 99

@@ -23,13 +23,15 @@ class TensorSlot:
 
 
 class FileCheckpoint:
-    """Keep the native clone's layout and scalar state, with its MLX tensor bytes in one file.
+    """Store the live decoder tensors synchronously while its serial prefill is paused.
 
     Restoring rebuilds fresh containers. The decoder config is shared, and its mutable
     per-request L18 state gets a new copy, as in the pinned runtime's in-memory clone.
     """
 
-    def __init__(self, isolated_state):
+    def __init__(self, state):
+        if state._spec_recording:
+            raise ValueError("cannot save a checkpoint during speculative verification")
         tensors = {}
 
         def archive(value):
@@ -39,7 +41,11 @@ class FileCheckpoint:
                 return TensorSlot(name)
             return value
 
-        template = tree_map(archive, vars(isolated_state))
+        # tree_map creates new containers for mutable per-layer offsets and lengths.
+        # L18 holds NumPy arrays inside a custom object and needs its own copy.
+        template = tree_map(archive, vars(state))
+        if state.l18_state is not None:
+            template["l18_state"] = state.l18_state.clone()
         # macOS unlinks the scratch file immediately. Closing the last handle releases it.
         self.file = TemporaryFile()
         try:
@@ -48,7 +54,7 @@ class FileCheckpoint:
         except BaseException:
             self.file.close()
             raise
-        self.template = isolated_state
+        self.template = copy(state)
         self.template.__dict__ = template
 
     def clone(self):
@@ -124,14 +130,16 @@ class InklingPrefixCache:
             self.entries.remove(previous)
         while self.entries and (self.nbytes + size > self.max_bytes or len(self.entries) >= 4):
             self.entries.pop(0)
-        saved = state.clone()
         if self.storage == "temporary-file" and end >= 1024:
             try:
-                saved = FileCheckpoint(saved)
+                saved = FileCheckpoint(state)
                 self.file_bytes_written += saved.nbytes
             except (OSError, RuntimeError):
                 # An unavailable scratch volume still permits an exact RAM checkpoint.
                 self.file_fallbacks += 1
+                saved = state.clone()
+        else:
+            saved = state.clone()
         snapshot = Snapshot(tokens, self.router, saved, size)
         self.entries.append(snapshot)
         return snapshot
