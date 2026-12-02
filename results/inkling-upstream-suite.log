@@ -1,0 +1,2 @@
+25 sequential + 96 mixed concurrent completions (16 clients); fds 10->10; CPU mock median headers 0.133 ms, first content 0.139 ms, 235545 byte tokens/s
+PASS: HTTP, templates, JSON, SSE, IPC, concurrency, abort recovery; all servers and children reaped.

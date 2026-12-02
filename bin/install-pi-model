@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Register the loopback model without replacing other Pi providers or defaults."""
+import json
+import os
+from pathlib import Path
+import tempfile
+
+agent = Path(os.environ.get("PI_CODING_AGENT_DIR", Path.home() / ".pi/agent")).expanduser()
+agent.mkdir(parents=True, exist_ok=True)
+target = agent / "models.json"
+config = json.loads(target.read_text()) if target.exists() else {}
+provider = {
+    "baseUrl": "http://127.0.0.1:18080/v1", "api": "openai-completions", "apiKey": "local",
+    "models": [{"id": "inkling-mini", "name": "Inkling Mini (local MLX)", "input": ["text"],
+                "reasoning": False, "contextWindow": 32768, "maxTokens": 2048,
+                "samplingParams": {"temperature": 0},
+                "compat": {"maxTokensField": "max_tokens", "supportsDeveloperRole": False,
+                           "supportsStore": False}}]}
+providers = config.setdefault("providers", {})
+if "inkling-local" in providers and providers["inkling-local"] != provider:
+    raise SystemExit("An inkling-local provider with a different configuration already exists.")
+if providers.get("inkling-local") != provider:
+    providers["inkling-local"] = provider
+    with tempfile.NamedTemporaryFile("w", dir=agent, delete=False) as tmp:
+        json.dump(config, tmp, indent=2, ensure_ascii=False)
+        tmp.write("\n")
+    os.replace(tmp.name, target)
+print("Pi model: inkling-local/inkling-mini")

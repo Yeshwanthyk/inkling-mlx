@@ -1,0 +1,5 @@
+mlx==0.32.5
+mlx-metal==0.32.5
+mlx-lm==0.32.2
+transformers==5.25.1
+lookatmyquant @ git+https://github.com/ShinMegamiBoson/lookatmyquant.git@2021877957890c2e7059b8a524a8b3b3d74d0821

@@ -1,0 +1,8 @@
+ts	phase	decision	why	evidence	result
+2026-12-02T18:56:22Z	hardware	Start with Qwen3.5-0.8B 4bit	Separate GPU ceiling from split expert I/O	results/qwen-short.jsonl	330.84 token/s median after warmup
+2026-12-02T18:56:22Z	integration	Reuse NASM server and v1 engine frames	Preserve HTTP and streaming implementation	llm.asm/00-engine/runtime/mlx/serve.py	Paris through original HTTP server
+2026-12-02T19:12:17Z	HTTP	Permit long JSON bodies in a separate build	Original 64 KiB body limit rejects realistic long user text	results/qwen-http-65536.json	267916-byte request, 65536 tokens received, strict recall pass
+2026-12-02T19:12:17Z	iteration-1	Expose 256/512/1024-token prefill chunks	Smaller native chunks may save memory	results/sweep.log	At 16K five seeds per side: 1.324 GB at 256 vs 2.026 GB at 1024, same strict pass count; keep 512 balanced default
+2026-12-02T19:12:17Z	iteration-2	Add opt-in 4-bit KV	KV compression lowers prompt memory at longer lengths	results/qwen-0.8b-16384-s11-p256-kv4.json	One 16K case reached 1.168 GB vs 1.324 GB native at same step; decode slower, opt-in
+2026-12-02T19:12:17Z	iteration-3	Keep optional single exact-prefix snapshot	Multi-turn chats can skip prefill already evaluated	results/repeat-chat.jsonl	All five replies identical; median HTTP first content 1.021 s fresh vs 0.172 s replay; 3584 of 4096 tokens reused
+2026-12-02T19:12:17Z	iteration-4	Try 1024 MB Inkling split cache	Keeping more cold experts in RAM reduces read volume	results/inkling-final-512-cache1024.json	Same answer and 100 tokens in one A/B; 26.52 GB vs 44.21 GB reads, 5.427 GB vs 4.657 GB MLX; leave default at 256 MB

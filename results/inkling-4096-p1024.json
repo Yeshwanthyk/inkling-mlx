@@ -1,0 +1,44 @@
+{
+  "ok": true,
+  "family": "inkling",
+  "model": "inkling-2-mini",
+  "seed": 11,
+  "correct": true,
+  "expected": [
+    "952505",
+    "626892",
+    "116663"
+  ],
+  "reply": "952505, 626892, 116663",
+  "prompt_tokens": 4096,
+  "generated_tokens": 176,
+  "ttft_s": 57.06,
+  "wall_s": 84.3641,
+  "decode_tokens_per_s": 6.44,
+  "peak_memory_gb": 6.593,
+  "load_s": 2.569,
+  "load_peak_memory_gb": 3.23,
+  "load_plus_request_s": 86.933,
+  "cache": {
+    "batch": 1,
+    "greedy": true,
+    "reused": false,
+    "prefill_step": 1024,
+    "kv_bits": null,
+    "quantized_kv_start": null
+  },
+  "finish_reason": "stop",
+  "first_content_s": 82.85331787494943,
+  "split": {
+    "bytes_read": 51173125632,
+    "read_seconds": 20.5125,
+    "l18_bytes_read": 0,
+    "l18_seconds": 0.0,
+    "reads": 19244,
+    "router_switches": 1,
+    "active_router_mode": "effort0",
+    "cache_limit_bytes": 1024000000,
+    "cache_peak_bytes": 1023998976
+  },
+  "prompt_sha256": "fa3be81ba742b7990d9729fd26edc9d709b20d44df61cb1bc210501afae9f604"
+}

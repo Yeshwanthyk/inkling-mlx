@@ -1,0 +1,78 @@
+"""Measure exact-length recall through the NASM chat and SSE endpoint."""
+import argparse
+from collections import Counter
+import json
+import re
+import time
+
+from e2e_serve import http_sse
+from recall_fixture import load_tokenizer, make_case, score
+
+
+def request(args, tok, messages, expected_tokens):
+    payload = dict(model=args.model_id or args.model, messages=messages, temperature=0, max_tokens=args.max_tokens,
+                   stream=True, stream_options=dict(include_usage=True))
+    marks = []
+    start = time.perf_counter()
+    text, usage = http_sse(args.url.rstrip("/") + "/v1/chat/completions", payload, timeout=1800,
+                           on_content=lambda: marks.append(time.perf_counter()))
+    wall = time.perf_counter() - start
+    if not usage or usage["prompt_tokens"] != expected_tokens:
+        raise ValueError(f"server token accounting mismatch: {usage}, expected {expected_tokens}")
+    n = usage["completion_tokens"]
+    visible = len(tok.encode(text, add_special_tokens=False))
+    interval = marks[-1] - marks[0] if len(marks) > 1 else 0
+    return dict(family=args.family, seed=args.seed, usage=usage, reply=text, wall_s=wall,
+                bytes=len(json.dumps(payload).encode()), ttft_s=marks[0]-start if marks else None,
+                events=len(marks), visible_tokens=visible, total_tokens_per_s=n/wall,
+                visible_tokens_per_s=(visible-1)/interval if interval and visible > 1 else None,
+                decode_tokens_per_s=(n-1)/interval if interval and len(marks) == n else None)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--model", required=True, help="Local tokenizer directory and served model ID")
+    ap.add_argument("--model-id", help="Public model ID if different from tokenizer path")
+    ap.add_argument("--family", choices=("qwen", "inkling"), default="qwen")
+    ap.add_argument("--url", default="http://127.0.0.1:8080")
+    ap.add_argument("--prompt-tokens", type=int, required=True)
+    ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--max-tokens", type=int, default=96)
+    ap.add_argument("--follow-up", action="store_true", help="Ask about an ordinary named record in turn two")
+    args = ap.parse_args()
+    if args.follow_up and args.prompt_tokens < 4096:
+        ap.error("--follow-up needs a long record (at least 4096 prompt tokens)")
+    tok = load_tokenizer(args.model)
+    ids, expected = make_case(tok, args.prompt_tokens, args.seed, args.family)
+    rendered = tok.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+    sentinel = "CONTENT-HERE"
+    options = {"reasoning_effort": "none"} if args.family == "inkling" else {"enable_thinking": False}
+
+    def render(messages):
+        return tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **options)
+
+    left, right = render([{"role": "user", "content": sentinel}]).split(sentinel)
+    if not rendered.startswith(left) or not rendered.endswith(right):
+        raise ValueError("fixture does not round-trip through this chat template")
+    content = rendered[len(left):len(rendered)-len(right) if right else None]
+    messages = [{"role": "user", "content": content}]
+    row = request(args, tok, messages, len(ids))
+    row.update(correct=score(row["reply"], expected), expected=expected)
+    if args.follow_up:
+        # The first answer contains only passkeys. This fact must come from the original document.
+        records = list(re.finditer(r"Archive entry (\d{5}): ([A-Za-z]+ [A-Za-z]+) recorded", content))
+        frequencies = Counter(m[1] for m in records)
+        match = min((m for m in records if frequencies[m[1]] == 1),
+                    key=lambda m: abs(m.start() - len(content) // 2))
+        question = f"Who recorded the cycles in archive entry {match[1]}? Reply with just the person's full name."
+        messages += [{"role": "assistant", "content": row["reply"]}, {"role": "user", "content": question}]
+        n = len(tok.encode(render(messages), add_special_tokens=False))
+        follow = request(args, tok, messages, n)
+        follow.update(question=question, expected=match[2],
+                      correct=follow["reply"].strip(" .\n\t").casefold() == match[2].casefold())
+        row["follow_up"] = follow
+    print(json.dumps(row))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+.venv/
+.local/
+models/
+__pycache__/
+*.pyc
+.DS_Store
+llm.asm/00-engine/runtime/http-server/build/

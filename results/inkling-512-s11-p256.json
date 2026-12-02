@@ -1,0 +1,41 @@
+{
+  "ok": false,
+  "family": "inkling",
+  "model": "inkling-2-mini",
+  "seed": 11,
+  "expected": [
+    "952505",
+    "626892",
+    "116663"
+  ],
+  "prompt_tokens": 512,
+  "generated_tokens": 100,
+  "ttft_s": 17.2485,
+  "wall_s": 37.6132,
+  "decode_tokens_per_s": 4.92,
+  "peak_memory_gb": 4.657,
+  "load_s": 2.932,
+  "load_peak_memory_gb": 3.23,
+  "total_wall_s": 40.5452,
+  "cache": {
+    "batch": 1,
+    "greedy": true,
+    "reused": false,
+    "prefill_step": 256,
+    "kv_bits": null,
+    "quantized_kv_start": null
+  },
+  "finish_reason": "stop",
+  "split": {
+    "bytes_read": 44208221184,
+    "read_seconds": 11.3761,
+    "l18_bytes_read": 0,
+    "l18_seconds": 0.0,
+    "reads": 16156,
+    "router_switches": 1,
+    "active_router_mode": "effort0",
+    "cache_limit_bytes": 256000000,
+    "cache_peak_bytes": 255997440
+  },
+  "score_status": "Superseded by visible-answer-only scoring; see inkling-final-512-cache256.json."
+}

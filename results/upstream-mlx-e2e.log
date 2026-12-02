@@ -1,0 +1,10 @@
+  [srv] Listening on port 59364
+  [srv] asm-llm-server: socket or engine failure
+
+=== E2E LIVE GPU SERVE: ./qwen-0.8b (GPU 0, temp=0.0) ===
+  [OK] /health + /v1/models verified on 127.0.0.1:59364
+  [OK] Turn 1 (JSON, 0.96s): 'The capital of France is Paris.' | usage={'prompt_tokens': 25, 'completion_tokens': 7, 'total_tokens': 32, 'prompt_tokens_details': {'cached_tokens': 0}}
+  [OK] Turn 2 (SSE,  0.05s): 'The capital of Japan is Tokyo.' | usage={'prompt_tokens': 54, 'completion_tokens': 7, 'total_tokens': 61, 'prompt_tokens_details': {'cached_tokens': 18}}
+  [OK] Multi-turn KV prefix cache hit: 18 cached tokens!
+  [OK] /metrics Prometheus endpoint verified
+=== PASS: ./qwen-0.8b ===

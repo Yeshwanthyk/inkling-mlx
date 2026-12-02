@@ -1,0 +1,15 @@
+# Experiment log
+
+Dates are local to the test Mac. Token rates use batch size one. Memory values are decimal GB. Server timings start on the HTTP client after the model is resident. First visible text can arrive later than the first internal model token.
+
+## 2026-12-02 to 2026-12-03 · Integration and baseline
+
+1. Checked the upstream engine architecture and other users’ M4 Pro results. Started with small Qwen models to prove the Mac GPU path and isolate transport overhead. The 0.8B model passed a 262,016-token direct recall trial. The Qwen 4B model served 65,536-token inputs. The 35B download was paused when Inkling became the primary target. Those Qwen results are separate from Inkling.
+2. Reused the upstream NASM server, its binary engine ABI, streaming client and CPU regression suite. Added a larger-body build for long requests and a macOS MLX peer. The upstream Qwen chat check returned Paris and Tokyo and reported a cache hit. Two DeepSeek V4.1 Flash workers provided the initial benchmark and recall fixture. Integrated the two and fixed offset accounting and visible-answer scoring.
+3. Added Inkling text chat rendering and a backend using the pinned runtime’s packed decoder. All 39 tokenizer comparisons matched byte-for-byte. The original server test passed 25 sequential and 96 mixed concurrent completions including cancellation, UTF-8 and stop handling.
+4. On the flash-split weights, increasing the expert cache from 256 to 1,024 MB on one 512-token prompt cut reads submitted from 44.21 to 26.52 GB. Decode increased from 4.91 to 6.50 tok/s. Process footprint rose from 6.20 to 7.24 GB. Both returned the same correct visible answer.
+5. At 4,096 input tokens, increasing prefill chunk size from 256 to 1,024 reduced time to first model token from 89.95 to 57.06 seconds. Process peak rose from 9.23 to 14.30 GB. One matched native trial per configuration. Both passed strict recall.
+6. Through the assembly endpoint, the flash model returned all three passkeys. A 4,096-token fresh request took 59.80 seconds to visible content. An identical replay reused 4,095 tokens and took 5.51 seconds. Both answers matched. The reasoning budget was 16 tokens.
+7. Stopped an uncapped-buffer 16K run after macOS reported critical memory pressure at 18.47 GB server process peak. Retried with 256-token prefill, 256 MB expert cache, 128 MB reusable MLX buffers, Q4 global KV and a retained prefix. The 16,384-token seed-21 request passed strict recall in **357.87 s to visible text**. A genuine follow-up about a name buried in the input passed in **8.11 s**, reusing 16,383 tokens.
+8. Added byte-bounded exact-token checkpoints for retries, tail edits and appended conversations, together with a real HTTP cache regression. Prepared an all-resident 5.4 GB quantization of Inkling to remove per-request flash expert reads. At this checkpoint, the fresh-latency target and new cache cases await qualification.
+9. Created the personal repository, pinned both weight sets and the runtime, prepared a stable loopback URL and Pi provider registration. Follow-up runs and known failures are recorded below.
