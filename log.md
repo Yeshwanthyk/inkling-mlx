@@ -143,3 +143,14 @@ Each 16K row is one fresh server, one exact 16,384-token high-effort document (s
 The combined treatment cut the observed whole-service peak by 544 MB (6.8%) at a 4.6% input-speed cost. The model settled to 5.897 GB after the requests, compared with 5.888 GB on the tagged runtime. The saving was during prefill. The upstream 384 MiB Lima/Rosetta guest carried the original assembly HTTP protocol for every row. Source research also ruled out running the unchanged ELF with stock Blink on macOS: the ELF needs epoll before accepting clients and Blink enables those syscalls only on supported hosts. We retained the tested guest. [Blink source](https://github.com/jart/blink/blob/f006a4fc6f/blink/syscall.c), [maintainer explanation](https://github.com/jart/blink/issues/73).
 
 A separate run using only the public 6.2 GB MLX memory guideline gave 175.4 input tokens/s, 7.183 GB model peak, and 7.711 GB whole-service peak. Both answers were correct. We selected the two lifetime changes for the 64K comparison. [MLX guideline trial](results/r2-limit6200-high-16384-s21.json), [pinned MLX scheduler](https://github.com/ml-explore/mlx/blob/v0.32.5/mlx/scheduler.cpp).
+
+### 64K with shorter-lived prefill tensors
+
+One matched document per effort, same seeds and settings as the tagged release. Each first turn started with an empty prefix cache. First-visible time includes private reasoning.
+
+| Effort | Whole service GB, stock → candidate | Model GB, stock → candidate | Input tok/s, stock → candidate | Generated tok/s | First visible s | Follow-up visible s |
+|---|---:|---:|---:|---:|---:|---:|
+| [Medium / 31](results/r2-both-medium-65536-s31.json) | 8.671 → 8.058 | 8.221 → 7.551 | 175.8 → 165.6 | 20.57 | 408.83 | 6.07 |
+| [High / 41](results/r2-both-high-65536-s41.json) | 8.642 → 8.050 | 8.236 → 7.556 | 176.1 → 165.6 | 20.47 | 491.87 | 8.72 |
+
+Both conversations kept a single 817,548,259-byte prefix file and reused 65,472 tokens on the follow-up. Fresh/follow-up reasoning counts were 265/97 for medium and 1,961/150 for high, the same as stock. Every system pressure sample was normal. Fresh MLX allocator peak fell from 7.775 GB to 7.075 GB at medium. The measured Mac process settled to 5.925–5.940 GB after the requests. This round traded approximately 6% of fresh throughput for about 0.6 GB of peak service memory.

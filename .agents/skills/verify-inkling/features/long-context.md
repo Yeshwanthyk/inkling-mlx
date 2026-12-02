@@ -28,3 +28,19 @@ Each case starts with a full 64-token chunk. The trailing 1–65 tokens exercise
 
 To probe 98,304 fresh tokens, use `--tokens 98304 --prefix-mb 1280 --step 64 --service-memory`.
 The extra budget allows the file-backed checkpoint to grow past the 64K profile’s 1,024 MB. Check the reported file bytes and the hit on the different follow-up question. Pi’s configured window is a separate limit.
+
+To reproduce the projection and prior-chunk lifetime experiment, copy the locked runtime into a disposable directory. Apply the tracked diff there, then pass that directory on the child process's module path. The installed wheel stays available as the stock control.
+
+```sh
+root="$PWD"
+variant=$(mktemp -d)
+package=$(.venv/bin/python -c 'import importlib.util as u; from pathlib import Path; print(Path(u.find_spec("runtime_mlx").origin).parent)')
+cp -R "$package" "$variant/runtime_mlx"
+(cd "$variant" && patch -p1 < "$root/results/r2-prefill-experiment.patch")
+PYTHONPATH="$variant" .venv/bin/python .agents/skills/verify-inkling/scripts/parity.py \
+  --baseline .local/stock-parity.json --out .local/candidate-parity.json
+PYTHONPATH="$variant" .venv/bin/python .agents/skills/verify-inkling/scripts/trial.py \
+  --tokens 65536 --effort medium --seed 31 --step 64 --service-memory --out .local/candidate-64k.json
+```
+
+The trial and sweep record the installed model, prefill, batch and kernel source hashes, in addition to the model manifest and assembly adapter. Use a new output directory when any of these change.

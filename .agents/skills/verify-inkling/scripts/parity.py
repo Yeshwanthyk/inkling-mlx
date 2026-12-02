@@ -54,7 +54,7 @@ def main():
     # One full leading chunk covers state handoff. The tail spans all short-GEMM branches.
     tails = (1, 4, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
     records = [check_case(runtime.model.inner, ids[:64 + tail]) for tail in tails]
-    report = dict(cases=records, **profile_identity(weights))
+    report = dict(cases=records, mlx_active_after_cases_bytes=mx.get_active_memory(), **profile_identity(weights))
     if args.baseline:
         baseline = json.loads(args.baseline.read_text())
         if baseline["model_manifest_sha256"] != report["model_manifest_sha256"]:

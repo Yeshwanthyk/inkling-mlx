@@ -33,6 +33,12 @@ At 64K, both efforts reused 65,472 tokens and answered both questions correctly.
 
 Both efforts passed five general answer checks and six cache scenarios passed. The measurements cover one long document per effort and two distinct seeds. Scores establish behavior on these cases. The checkpoint author measured 76.8% strict HumanEval on this quantization versus 89.6% on the source weights. [Medium](results/quality-qualified-medium.json), [high](results/quality-qualified-high.json), [cache edits](results/cache-qualified.jsonl), [model-card evaluation](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB/blob/d470c9c15fdccf7380c401c7fd72e291d92c6b0d/README.md).
 
+### Lower peak RAM on the same weights
+
+At 65,536 fresh tokens the experimental MLX runtime used **8.05–8.06 GB for the whole service**, down from **8.64–8.67 GB** on the tag. Fresh input ran at **165.6 tokens/s** versus 175.8–176.1. Generated output stayed near 20.5 tokens/s. On the two matched documents, both efforts returned the same answers and reused 65,472 tokens on the follow-up. At 16K high the service used 7.40 GB versus 7.94 GB. The saving comes from releasing prior-chunk arrays earlier and recomputing identical FP16 projection weights across passes. [16K](results/r2-both-high-16384-s21.json), [64K medium](results/r2-both-medium-65536-s31.json), [64K high](results/r2-both-high-65536-s41.json).
+
+The runtime check compared all 200,058 final-token logits, 248 state tensors and decoder offsets at 13 prompt shapes. Every digest matched stock. After releasing the test cases, MLX reported 5.438 GB of active allocations in both processes. These checks cover this packed model and this M4 Pro. To try the candidate alongside the installed wheel, follow the [disposable runtime recipe](.agents/skills/verify-inkling/features/long-context.md). [Stock state](results/r2-parity-stock.json), [candidate state](results/r2-parity-both.json).
+
 ## Reproduce
 
 Use an arm64 Python 3.12 environment, Lima, NASM and an ELF linker. Install the pinned environment with `uv venv --python 3.12 && uv pip sync requirements.lock`. Create the Lima guest and build the server following the [backend instructions](llm.asm/00-engine/runtime/mlx/README.md).
