@@ -1,0 +1,14 @@
+{"call": "_prefill", "point": "before", "active_bytes": 5236363980, "peak_bytes": 0}
+{"call": "_prefill", "point": "after", "active_bytes": 5767461506, "peak_bytes": 5941735852}
+{"call": "_prefill", "point": "before", "active_bytes": 5438457996, "peak_bytes": 0}
+{"call": "_prefill", "point": "after", "active_bytes": 6275421340, "peak_bytes": 6513065876}
+{"call": "FileCheckpoint.__init__", "point": "before", "active_bytes": 6275421340, "peak_bytes": 6513065876}
+{"call": "FileCheckpoint.__init__", "point": "after", "active_bytes": 5803504072, "peak_bytes": 6513065876}
+{"call": "_prefill", "point": "before", "active_bytes": 5803504072, "peak_bytes": 6513065876}
+{"call": "_prefill", "point": "after", "active_bytes": 6275421332, "peak_bytes": 6513065876}
+{"call": "FileCheckpoint.clone", "point": "before", "active_bytes": 5438468552, "peak_bytes": 0}
+{"call": "FileCheckpoint.clone", "point": "after", "active_bytes": 5803504072, "peak_bytes": 5803504072}
+{"call": "_prefill", "point": "before", "active_bytes": 5803504072, "peak_bytes": 5803504072}
+{"call": "_prefill", "point": "after", "active_bytes": 6275421184, "peak_bytes": 6472017936}
+{"call": "_prefill", "point": "before", "active_bytes": 6275421184, "peak_bytes": 6472017936}
+{"call": "_prefill", "point": "after", "active_bytes": 6254164332, "peak_bytes": 6472017936}
