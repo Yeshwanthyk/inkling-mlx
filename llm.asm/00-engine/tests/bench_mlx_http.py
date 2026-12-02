@@ -12,6 +12,8 @@ from recall_fixture import load_tokenizer, make_case, score
 def request(args, tok, messages, expected_tokens):
     payload = dict(model=args.model_id or args.model, messages=messages, temperature=0, max_tokens=args.max_tokens,
                    stream=True, stream_options=dict(include_usage=True))
+    if args.family == "inkling":
+        payload["reasoning_effort"] = args.effort
     marks = []
     start = time.perf_counter()
     text, usage = http_sse(args.url.rstrip("/") + "/v1/chat/completions", payload, timeout=1800,
@@ -38,25 +40,37 @@ def main():
     ap.add_argument("--prompt-tokens", type=int, required=True)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--max-tokens", type=int, default=96)
+    ap.add_argument("--effort", choices=("none", "medium", "high"), default="high")
     ap.add_argument("--follow-up", action="store_true", help="Ask about an ordinary named record in turn two")
     args = ap.parse_args()
     if args.follow_up and args.prompt_tokens < 4096:
         ap.error("--follow-up needs a long record (at least 4096 prompt tokens)")
     tok = load_tokenizer(args.model)
-    ids, expected = make_case(tok, args.prompt_tokens, args.seed, args.family)
-    rendered = tok.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
     sentinel = "CONTENT-HERE"
-    options = {"reasoning_effort": "none"} if args.family == "inkling" else {"enable_thinking": False}
+    placeholder = [{"role": "user", "content": sentinel}]
+    options = {"reasoning_effort": args.effort} if args.family == "inkling" else {"enable_thinking": False}
+    original = {"reasoning_effort": "none"} if args.family == "inkling" else options
 
-    def render(messages):
-        return tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **options)
+    def render(messages, template_options=options):
+        return tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **template_options)
 
-    left, right = render([{"role": "user", "content": sentinel}]).split(sentinel)
+    def count(text):
+        return len(tok.encode(text, add_special_tokens=False))
+
+    # The fixture builds its filler with the original template. Account for the
+    # selected effort marker before filling, then verify the real request length.
+    overhead = count(render(placeholder)) - count(render(placeholder, original))
+    ids, expected = make_case(tok, args.prompt_tokens - overhead, args.seed, args.family)
+    rendered = tok.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+    left, right = render(placeholder, original).split(sentinel)
     if not rendered.startswith(left) or not rendered.endswith(right):
         raise ValueError("fixture does not round-trip through this chat template")
     content = rendered[len(left):len(rendered)-len(right) if right else None]
     messages = [{"role": "user", "content": content}]
-    row = request(args, tok, messages, len(ids))
+    if count(render(messages)) != args.prompt_tokens:
+        raise ValueError("selected template produced the wrong context length")
+    row = request(args, tok, messages, args.prompt_tokens)
+    row["reasoning_effort"] = args.effort if args.family == "inkling" else None
     row.update(correct=score(row["reply"], expected), expected=expected)
     if args.follow_up:
         # The first answer contains only passkeys. This fact must come from the original document.

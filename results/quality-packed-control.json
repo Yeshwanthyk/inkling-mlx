@@ -1,0 +1,37 @@
+[
+  {
+    "case": "arithmetic",
+    "expected": "75",
+    "answer": "120",
+    "passed": false,
+    "finish_reason": "stop"
+  },
+  {
+    "case": "ordering",
+    "expected": "A",
+    "answer": "D",
+    "passed": false,
+    "finish_reason": "stop"
+  },
+  {
+    "case": "python",
+    "expected": "42",
+    "answer": "24",
+    "passed": false,
+    "finish_reason": "stop"
+  },
+  {
+    "case": "instruction",
+    "expected": "KestRel",
+    "answer": "KestRel",
+    "passed": true,
+    "finish_reason": "stop"
+  },
+  {
+    "case": "reading",
+    "expected": "12",
+    "answer": "11",
+    "passed": false,
+    "finish_reason": "stop"
+  }
+]

@@ -6,11 +6,22 @@ import time
 
 from e2e_serve import http_sse
 
+# Tokens the cache leaves in front of its checkpoint, so a repeat replays a bounded tail
+# instead of retaining a second copy of the same document's KV, conv and L18 state.
+TAIL_TOKENS = 32
+
+
+def cache_hit(prompt_tokens, prefill_step):
+    """Tokens the prefix cache reports for a repeat of a `prompt_tokens`-token prompt."""
+    end = prompt_tokens - 1
+    return ((end - TAIL_TOKENS) // prefill_step) * prefill_step if end >= 512 else end
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--url", default="http://127.0.0.1:18080")
     ap.add_argument("--model-id", default="inkling-mini")
+    ap.add_argument("--prefill-step", type=int, default=256, help="must match the server's chunk size")
     args = ap.parse_args()
     notes = " ".join(f"Entry {i}: a routine inspection found the equipment in good condition." for i in range(80))
 
@@ -18,8 +29,8 @@ def main():
         return [{"role": "user", "content": f"The access word for the west vault is {code}. {notes} {question}"}]
 
     def run(label, messages, expected, min_hit=0, expect_miss=False, match_reply=None):
-        payload = dict(messages=messages, model=args.model_id, stream=True, temperature=0,
-                       max_tokens=128, stream_options=dict(include_usage=True))
+        payload = dict(reasoning_effort="medium", messages=messages, model=args.model_id, stream=True, temperature=0,
+                       max_tokens=1024, stream_options=dict(include_usage=True))
         marks = []
         start = time.perf_counter()
         reply, usage = http_sse(args.url + "/v1/chat/completions", payload, timeout=240,
@@ -38,9 +49,10 @@ def main():
     question = "Give only the access word for the west vault."
     a = document("MAPLE", question)
     n, first = run("cold", a, "MAPLE", expect_miss=True)
-    run("identical retry", a, "MAPLE", min_hit=n-1, match_reply=first)
+    hit = cache_hit(n, args.prefill_step)
+    run("identical retry", a, "MAPLE", min_hit=hit, match_reply=first)
     run("new turn", a + [{"role": "assistant", "content": first},
-                         {"role": "user", "content": "Repeat just that word."}], "MAPLE", min_hit=n-1)
+                         {"role": "user", "content": "Repeat just that word."}], "MAPLE", min_hit=hit)
     run("edited final question", document("MAPLE", "What is the west vault access word? Reply with that word alone."),
         "MAPLE", min_hit=n//2)
     run("edited opening fact", document("BIRCH", question), "BIRCH", expect_miss=True)

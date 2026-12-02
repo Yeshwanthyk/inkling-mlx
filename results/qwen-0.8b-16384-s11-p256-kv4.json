@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "family": "qwen",
+  "model": "/Users/yesh/.t3/scratch/2026-12-02-https-github-com-alesha-pro-7c924a84/qwen-0.8b",
+  "seed": 11,
+  "correct": true,
+  "expected": [
+    "809819",
+    "896251",
+    "759153"
+  ],
+  "prompt_tokens": 16384,
+  "generated_tokens": 67,
+  "ttft_s": 5.3686,
+  "wall_s": 5.7093,
+  "decode_tokens_per_s": 199.1,
+  "peak_memory_gb": 1.168,
+  "load_s": 0.714,
+  "load_peak_memory_gb": 0.424,
+  "load_plus_request_s": 6.4236,
+  "cache": {
+    "batch": 1,
+    "greedy": true,
+    "reused": false,
+    "prefill_step": 256,
+    "kv_bits": 4,
+    "quantized_kv_start": 0
+  },
+  "prompt_sha256": "aec0785fcae668402253262037dc13dfb66ff1f5a582c7dcdf29b69f568f2f7b"
+}

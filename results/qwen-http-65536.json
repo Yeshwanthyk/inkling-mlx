@@ -1,0 +1,22 @@
+{
+  "correct": true,
+  "seed": 11,
+  "usage": {
+    "prompt_tokens": 65536,
+    "completion_tokens": 71,
+    "total_tokens": 65607,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "expected": [
+    "809819",
+    "896251",
+    "759153"
+  ],
+  "bytes": 267916,
+  "wall_s": 34.63517616596073,
+  "ttft_s": 34.1133264999371,
+  "events": 71,
+  "decode_tokens_per_s": 136.01920533959338
+}

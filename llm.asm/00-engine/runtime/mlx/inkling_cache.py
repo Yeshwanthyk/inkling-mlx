@@ -4,6 +4,10 @@ from dataclasses import dataclass
 
 from runtime_mlx.inkling.generate import _prefill
 
+# Prompt tokens kept behind the checkpoint so an editable tail stays cheap. A fresh
+# document leaves at most `TAIL_TOKENS + chunk` tokens to replay at its original end.
+TAIL_TOKENS = 32
+
 
 @dataclass(eq=False)
 class Snapshot:
@@ -14,11 +18,17 @@ class Snapshot:
 
 
 class InklingPrefixCache:
-    """Keep a reusable document prefix and recent turn ends, ordered by last use."""
+    """Keep one reusable checkpoint per document and router, ordered by last use.
 
-    def __init__(self, model, user_token, budget_mb):
+    The checkpoint sits on a prefill chunk boundary just before the editable tail, so it
+    never splits the prompt's native chunk partition. Because that boundary is aligned,
+    the retained state is a function of the token prefix alone: a retry can replay the
+    short tail. An appended turn advances that checkpoint and returns the memory
+    previously occupied by its ancestor.
+    """
+
+    def __init__(self, model, budget_mb):
         self.model = model
-        self.user_token = user_token
         self.max_bytes = budget_mb * 1_000_000
         self.entries = []
         self.router = None
@@ -33,17 +43,21 @@ class InklingPrefixCache:
                     and len(s.tokens) < len(ids) and tokens[:len(s.tokens)] == memoryview(s.tokens)),
                    key=lambda s: len(s.tokens), default=None)
 
-    def save(self, ids, end, state, protect=None):
+    def save(self, ids, end, state, previous):
         tokens = array("I", ids[:end])
         size = sum(a.nbytes for a in state.state) + len(tokens) * tokens.itemsize
         if state.l18_state is not None:
             size += state.l18_state.prompt_h_sum.nbytes
             if state.l18_state.cached_prompt_e is not None:
                 size += state.l18_state.cached_prompt_e.nbytes
-        if size + (protect.size if protect else 0) > self.max_bytes:
+        if size > self.max_bytes:
             return None
+        # Replace the state this longer snapshot extends, including when an
+        # appended turn crosses the next chunk boundary. Keep unrelated branches.
+        if previous is not None:
+            self.entries.remove(previous)
         while self.entries and (self.nbytes + size > self.max_bytes or len(self.entries) >= 4):
-            self.entries.remove(next(s for s in self.entries if s is not protect))
+            self.entries.pop(0)
         snapshot = Snapshot(tokens, self.router, state.clone(), size)
         self.entries.append(snapshot)
         return snapshot
@@ -61,23 +75,17 @@ class InklingPrefixCache:
         start = reused
         end = len(ids) - 1
 
-        # A final question changes more often than the document or earlier turns.
-        # Prefer a real user-turn boundary. A single long user turn gets an aligned
-        # checkpoint before the editable tail, preserving the native chunk partition.
+        # One checkpoint before the editable tail, on a native prefill chunk boundary so the
+        # rest of the prompt keeps the chunk partition an uncheckpointed prefill would use.
         anchor = 0
-        if end >= 512:
-            last_user = next((i for i in range(end, -1, -1) if ids[i] == self.user_token), 0)
-            anchor = last_user if last_user >= end // 2 else ((end - 32) // prefill_chunk) * prefill_chunk
-
-        protected = hit if hit and start == anchor else None
-        for boundary in dict.fromkeys((anchor, end)):
-            if boundary <= start or boundary < 32:
-                continue
+        if end >= 512 and isinstance(prefill_chunk, int) and prefill_chunk > 0:
+            anchor = ((end - TAIL_TOKENS) // prefill_chunk) * prefill_chunk
+        # A prompt too short for an anchor keeps the exact end, so a retry reruns one token.
+        boundary = anchor if anchor >= TAIL_TOKENS else end
+        if boundary >= TAIL_TOKENS and boundary > start:
             _, state, _, _ = _prefill(m, ids[start:boundary], state, ordered=False,
                                       prefill_chunk=prefill_chunk, pos0=start, output_head=False)
-            saved = self.save(ids, boundary, state, protect=protected)
-            if boundary == anchor:
-                protected = saved
+            self.save(ids, boundary, state, hit)
             start = boundary
         out, state, taps, pos = _prefill(m, ids[start:], state, ordered=ordered,
                                          prefill_chunk=prefill_chunk, pos0=start)

@@ -1,0 +1,70 @@
+{
+  "ok": true,
+  "target_lost": false,
+  "monitored": "pid",
+  "exit_code": 0,
+  "signal": null,
+  "duration_s": 71.984,
+  "sample_period_s": 0.2,
+  "samples": 349,
+  "peak_gb": 8.959,
+  "idle_gb": 6.889,
+  "end_gb": 7.174,
+  "worst_pressure": {
+    "level": 1,
+    "name": "normal"
+  },
+  "stdout_bytes": 1080,
+  "benchmark": {
+    "family": "inkling",
+    "seed": 21,
+    "usage": {
+      "prompt_tokens": 16384,
+      "completion_tokens": 335,
+      "total_tokens": 16719,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "reply": "888351, 380716, 559651",
+    "wall_s": 65.6341402088292,
+    "bytes": 70839,
+    "ttft_s": 65.16098012495786,
+    "events": 10,
+    "visible_tokens": 10,
+    "total_tokens_per_s": 5.104051015738534,
+    "visible_tokens_per_s": 23.953585944062837,
+    "decode_tokens_per_s": null,
+    "reasoning_effort": "high",
+    "correct": true,
+    "expected": [
+      "888351",
+      "380716",
+      "559651"
+    ],
+    "follow_up": {
+      "family": "inkling",
+      "seed": 21,
+      "usage": {
+        "prompt_tokens": 16422,
+        "completion_tokens": 105,
+        "total_tokens": 16527,
+        "prompt_tokens_details": {
+          "cached_tokens": 16383
+        }
+      },
+      "reply": "Ada Nkem",
+      "wall_s": 4.900185416918248,
+      "bytes": 71019,
+      "ttft_s": 4.717021541902795,
+      "events": 3,
+      "visible_tokens": 3,
+      "total_tokens_per_s": 21.42776059809489,
+      "visible_tokens_per_s": 24.31397867584996,
+      "decode_tokens_per_s": null,
+      "question": "Who recorded the cycles in archive entry 17008? Reply with just the person's full name.",
+      "expected": "Ada Nkem",
+      "correct": true
+    }
+  }
+}

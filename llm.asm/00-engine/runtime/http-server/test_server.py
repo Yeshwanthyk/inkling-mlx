@@ -148,7 +148,7 @@ def check_chat(s, template):
                 {"role": "assistant", "content": "prior"},
                 {"role": "user", "content": '  a"\\\t\n\x00雪🚀  '}]
     if template == "inkling":
-        effort = "<|message_system|><|content_text|>Thinking effort level: 0<|end_message|>"
+        effort = "<|message_system|><|content_text|>Thinking effort level: 0.9<|end_message|>"
         expected = (f"<|message_system|><|content_text|>{messages[0]['content']}<|end_message|>"
                     + effort + "<|message_model|><|content_text|>prior<|end_message|><|content_model_end_sampling|>"
                     + f"<|message_user|><|content_text|>{messages[2]['content']}<|end_message|>")
@@ -392,6 +392,14 @@ if __name__ == "__main__":
     for name in ("qwen3", "llama3", "inkling"):
         with server("--mock", "--template", name) as app:
             check_chat(app, name)
+            if name == "inkling":
+                for effort, value in [("none", "0"), ("minimal", "0.1"), ("low", "0.2"),
+                                      ("medium", "0.7"), ("high", "0.9"), ("xhigh", "0.99"), ("max", "0.99")]:
+                    sent = {"messages": [{"role": "user", "content": "test"}], "max_tokens": 512,
+                            "reasoning_effort": effort}
+                    rendered = app.json(CHAT, sent)["choices"][0]["message"]["content"]
+                    assert f"Thinking effort level: {value}<|end_message|>" in rendered, effort
+
     with tempfile.TemporaryDirectory(dir=HERE / "build") as temp:
         external_cases(Path(temp))
     print("PASS: HTTP, templates, JSON, SSE, IPC, concurrency, abort recovery; all servers and children reaped.")

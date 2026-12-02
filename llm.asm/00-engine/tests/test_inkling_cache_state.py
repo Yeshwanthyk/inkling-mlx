@@ -1,0 +1,234 @@
+"""Check the Inkling prefix cache on CPU: one chunk-aligned checkpoint per document, a
+bounded replayed tail, and the prompt's native prefill chunk partition.
+
+The cache imports the packed decoder, so this loads `mlx`; the model and cache states are
+stubs, so nothing is evaluated on the GPU and no endpoint is contacted.
+"""
+from array import array
+from unittest.mock import patch
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runtime" / "mlx"))
+
+import inkling_cache
+from runtime_mlx.inkling.generate import _prefill_step
+
+CHUNK = 256
+TAIL = inkling_cache.TAIL_TOKENS
+
+
+class Buf:
+    def __init__(self, nbytes):
+        self.nbytes = nbytes
+
+
+class L18:
+    """Enough of `L18State` for the cache's byte accounting."""
+
+    def __init__(self, hidden):
+        self.prompt_h_sum = Buf(hidden * 8)
+        self.cached_prompt_e = None
+
+
+class State:
+    """Stand-in for `Inkling2Cache`: sizeable buffers, a clone, and the chunks it evaluated."""
+
+    KV_BYTES = 64  # per prompt token, standing in for KV and conv state
+
+    def __init__(self, pos=0, l18_state=None):
+        self.pos = pos
+        self.l18_state = l18_state
+        self.chunks = []
+
+    def clone(self):
+        clone = State(self.pos, self.l18_state)
+        clone.chunks = list(self.chunks)
+        return clone
+
+    @property
+    def state(self):
+        return [Buf(self.KV_BYTES * self.pos)]
+
+
+class Model:
+    def __init__(self, l18=False):
+        self.l18 = l18
+
+    def make_cache(self):
+        return State(0, L18(64) if self.l18 else None)
+
+
+MODEL = Model()
+
+
+def fake_prefill(m, ids, state, *, ordered, prefill_chunk, pos0=0, output_head=True, tap_visits=()):
+    """Record each chunk the real `_prefill` would evaluate, then advance the cache."""
+    step = _prefill_step(len(ids), prefill_chunk)
+    for at in range(0, len(ids), step):
+        state.chunks.append((pos0 + at, min(step, len(ids) - at)))
+    state.pos = pos0 + len(ids)
+    return None, state, None, pos0
+
+
+def anchor_of(n, chunk=CHUNK):
+    """The checkpoint the cache keeps for a prompt of `n` tokens."""
+    end = n - 1
+    return ((end - TAIL) // chunk) * chunk if end >= 512 else end
+
+
+def document(n, base=0):
+    return [base + i for i in range(1, n + 1)]
+
+
+def new_cache(budget_mb=16, model=MODEL, router=None):
+    cache = inkling_cache.InklingPrefixCache(model, budget_mb)
+    cache.router = router
+    return cache
+
+
+def run(cache, ids, model=MODEL):
+    out, state, _, _, reused = cache.prefill(model, ids, ordered=True, prefill_chunk=CHUNK)
+    assert out is None
+    return reused, state
+
+
+def fresh_chunks(ids):
+    state = State()
+    fake_prefill(MODEL, ids, state, ordered=True, prefill_chunk=CHUNK)
+    return state.chunks
+
+
+def check_cover(state, total):
+    """Every prompt token evaluated once, in order, with no gap or repeat."""
+    pos = 0
+    for at, length in state.chunks:
+        assert at == pos, (at, pos, state.chunks)
+        pos += length
+    assert pos == total, (pos, total)
+
+
+def check_one_checkpoint_per_document():
+    ids = document(1156)
+    anchor = anchor_of(len(ids))
+    cache = new_cache()
+    reused, state = run(cache, ids)
+    assert reused == 0
+    assert [len(s.tokens) for s in cache.entries] == [anchor], cache.entries
+    assert cache.entries[0].tokens == array("I", ids[:anchor])
+    check_cover(state, len(ids))
+
+    before = cache.nbytes
+    reused, state = run(cache, ids)
+    tail = len(ids) - 1 - reused
+    assert reused == anchor, reused
+    assert TAIL <= tail <= TAIL + CHUNK, tail
+    assert state.chunks == fresh_chunks(ids), (state.chunks, fresh_chunks(ids))
+    assert [len(s.tokens) for s in cache.entries] == [anchor], cache.entries
+    assert cache.nbytes == before, "a retry must not retain a second copy"
+
+    # An appended turn lands on the same boundary, so it adds no copy either.
+    longer = ids + [70_000, 70_001]
+    reused, state = run(cache, longer)
+    assert reused == anchor, reused
+    assert [len(s.tokens) for s in cache.entries] == [anchor], cache.entries
+    assert state.chunks == fresh_chunks(longer), (state.chunks, fresh_chunks(longer))
+    return anchor
+
+
+def check_edited_tail_reuses_the_anchor(anchor):
+    ids = document(1156)
+    cache = new_cache()
+    run(cache, ids)
+    edited = ids[:anchor] + list(range(90_000, 90_100))
+    reused, state = run(cache, edited)
+    assert reused == anchor, reused
+    assert state.chunks == fresh_chunks(edited), (state.chunks, fresh_chunks(edited))
+    assert [len(s.tokens) for s in cache.entries] == [anchor], cache.entries
+
+
+def check_short_prompt_keeps_the_exact_end():
+    ids = document(300, 20_000)
+    cache = new_cache()
+    run(cache, ids)
+    assert [len(s.tokens) for s in cache.entries] == [len(ids) - 1], cache.entries
+    reused, state = run(cache, ids)
+    assert reused == len(ids) - 1, reused
+    check_cover(state, len(ids))
+    assert [len(s.tokens) for s in cache.entries] == [len(ids) - 1], cache.entries
+
+
+def check_exact_tokens_and_router():
+    ids = document(800, 40_000)
+    cache = new_cache(router="flash")
+    run(cache, ids)
+    anchor = anchor_of(len(ids))
+    assert cache.match(ids + [7]).tokens == array("I", ids[:anchor])
+    assert cache.match(ids[:anchor]) is None, "a same-length prefix is not a hit"
+    assert cache.match(ids[:anchor // 2] + [999] + ids[anchor // 2 + 1:]) is None
+    cache.router = "packed"
+    assert cache.match(ids + [7]) is None, "router mode must match exactly"
+    reused, _ = run(cache, ids)
+    assert reused == 0
+    cache.router = "flash"
+    assert len(cache.entries) == 2, [s.router for s in cache.entries]
+
+
+def check_bounded_retention():
+    cache = new_cache(budget_mb=16)
+    docs = [document(800, 60_000 * i) for i in range(6)]
+    for ids in docs:
+        run(cache, ids)
+    assert len(cache.entries) == 4, [len(s.tokens) for s in cache.entries]
+    assert cache.nbytes <= cache.max_bytes
+    assert run(cache, docs[0])[0] == 0, "the oldest document is evicted"
+    assert run(cache, docs[5])[0] == anchor_of(len(docs[5])), "the newest document still hits"
+
+    small = new_cache(budget_mb=0.1)  # one 800-token checkpoint is 34816 bytes here
+    for ids in docs[:4]:
+        run(small, ids)
+    assert small.nbytes <= small.max_bytes, (small.nbytes, small.max_bytes)
+    assert len(small.entries) == 2, [s.size for s in small.entries]
+
+
+def check_size_counts_tokens_and_l18():
+    ids = document(600, 80_000)
+    anchor = anchor_of(len(ids))
+    cache = new_cache()
+    run(cache, ids)
+    assert cache.entries[0].size == State.KV_BYTES * anchor + anchor * 4, cache.entries[0].size
+
+    l18_model = Model(l18=True)
+    l18_cache = new_cache(model=l18_model)
+    run(l18_cache, ids, model=l18_model)
+    assert l18_cache.entries[0].size == anchor * (State.KV_BYTES + 4) + 64 * 8
+
+
+def check_advanced_anchor():
+    cache = new_cache()
+    run(cache, document(1156))
+    old_end = len(cache.entries[0].tokens)
+    reused, _ = run(cache, document(1700))
+    assert reused == old_end
+    assert len(cache.entries) == 1 and len(cache.entries[0].tokens) > old_end
+
+
+@patch.object(inkling_cache, "_prefill", fake_prefill)
+def test_cache_contract():
+    check_advanced_anchor()
+    anchor = check_one_checkpoint_per_document()
+    print(f"PASS one checkpoint per document at token {anchor}, bounded tail replay")
+    check_edited_tail_reuses_the_anchor(anchor)
+    print("PASS edited tail reuses the anchor and keeps one checkpoint")
+    check_short_prompt_keeps_the_exact_end()
+    print("PASS short prompts keep an exact retry checkpoint")
+    check_exact_tokens_and_router()
+    print("PASS exact token prefix and router mode both gate a hit")
+    check_bounded_retention()
+    print("PASS retention stays bounded by four entries and the byte budget")
+    check_size_counts_tokens_and_l18()
+    print("PASS checkpoint size counts KV, token ids and L18 state")
+
+
+if __name__ == "__main__":
+    test_cache_contract()

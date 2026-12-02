@@ -23,7 +23,7 @@ d = 4096
 a = mx.random.uniform(shape=(d, d), dtype=mx.float16)
 b = mx.random.uniform(shape=(d, d), dtype=mx.float16)
 mx.eval(x, a, b)
-copy = sample(lambda: mx.abs(x - 0.5))
+copy = sample(lambda: mx.negative(x))
 gemm = sample(lambda: a @ b)
 print(json.dumps(dict(stream_gb_s=[round(4*n/s/1e9, 1) for s in copy],
                       gemm_tflops=[round(2*d**3/s/1e12, 2) for s in gemm],

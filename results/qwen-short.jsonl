@@ -1,0 +1,6 @@
+{"trial": 0, "prompt": 44, "gen": 128, "ttft": 0.189, "tps": 325.47, "peak_GB": 0.618, "correct": true}
+{"trial": 1, "prompt": 44, "gen": 128, "ttft": 0.025, "tps": 331.58, "peak_GB": 0.618, "correct": true}
+{"trial": 2, "prompt": 44, "gen": 128, "ttft": 0.025, "tps": 330.84, "peak_GB": 0.618, "correct": true}
+{"trial": 3, "prompt": 44, "gen": 128, "ttft": 0.025, "tps": 331.38, "peak_GB": 0.618, "correct": true}
+{"trial": 4, "prompt": 44, "gen": 128, "ttft": 0.026, "tps": 329.48, "peak_GB": 0.618, "correct": true}
+{"trial": 5, "prompt": 44, "gen": 128, "ttft": 0.025, "tps": 322.91, "peak_GB": 0.618, "correct": true}

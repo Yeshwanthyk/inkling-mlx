@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "monitored": "pid",
+  "exit_code": 0,
+  "signal": null,
+  "duration_s": 374.584,
+  "sample_period_s": 0.2,
+  "samples": 1830,
+  "peak_gb": 9.253,
+  "idle_gb": 1.074,
+  "end_gb": 7.671,
+  "worst_pressure": {
+    "level": 1,
+    "name": "normal"
+  },
+  "stdout_bytes": 1040,
+  "benchmark": {
+    "family": "inkling",
+    "seed": 41,
+    "usage": {
+      "prompt_tokens": 65536,
+      "completion_tokens": 2048,
+      "total_tokens": 67584,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "reply": "",
+    "wall_s": 365.8504242908675,
+    "bytes": 282258,
+    "ttft_s": null,
+    "events": 0,
+    "visible_tokens": 0,
+    "total_tokens_per_s": 5.597916153766021,
+    "visible_tokens_per_s": null,
+    "decode_tokens_per_s": null,
+    "reasoning_effort": "high",
+    "correct": false,
+    "expected": [
+      "202580",
+      "751433",
+      "369381"
+    ],
+    "follow_up": {
+      "family": "inkling",
+      "seed": 41,
+      "usage": {
+        "prompt_tokens": 65564,
+        "completion_tokens": 111,
+        "total_tokens": 65675,
+        "prompt_tokens_details": {
+          "cached_tokens": 65280
+        }
+      },
+      "reply": "Sana Iqbal",
+      "wall_s": 7.417107082903385,
+      "bytes": 282416,
+      "ttft_s": 7.155055542010814,
+      "events": 4,
+      "visible_tokens": 4,
+      "total_tokens_per_s": 14.965403459774464,
+      "visible_tokens_per_s": 20.580854711626678,
+      "decode_tokens_per_s": null,
+      "question": "Who recorded the cycles in archive entry 99227? Reply with just the person's full name.",
+      "expected": "Sana Iqbal",
+      "correct": true
+    }
+  }
+}

@@ -8,7 +8,9 @@ default rel
 %endif
 %define HEADER_MAX 8192
 %define INPUT_MAX (BODY_MAX+2*HEADER_MAX+4) ; room for terminal chunk/trailers
+%ifndef MAX_GEN
 %define MAX_GEN 2048
+%endif
 %define EPOLLIN 1
 %define EPOLLOUT 4
 %define EPOLLERR 8

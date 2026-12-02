@@ -11,6 +11,7 @@ stops: resq 4
 chat: resd 1
 inkling_effort_emitted: resb 1
 alignb 8
+inkling_effort_value: resq 1
 last_query: resq 1
 reason_ptr: resq 1
 reason_len: resq 1
@@ -22,6 +23,21 @@ k_content: db 'content',0
 k_type: db 'type',0
 k_text: db 'text',0
 k_reasoning: db 'reasoning_content',0
+k_effort: db 'reasoning_effort',0
+; The strings match the pinned model's chat template, including its default.
+%macro effort_pair 2
+    db %1, 0, %2, 0
+%endmacro
+inkling_efforts:
+    effort_pair 'none', '0'
+    effort_pair 'minimal', '0.1'
+    effort_pair 'low', '0.2'
+    effort_pair 'medium', '0.7'
+    db 'high',0
+inkling_default_effort: db '0.9',0
+    effort_pair 'xhigh', '0.99'
+    effort_pair 'max', '0.99'
+    db 0
 k_model: db 'model',0
 k_max: db 'max_tokens',0
 k_temperature: db 'temperature',0
@@ -89,6 +105,10 @@ schedule_request:
 %endmacro
 parameters:
     mov dword [max_tokens], 64
+    cmp dword [template_id], 3
+    jne .defaults
+    mov dword [max_tokens], 2048
+.defaults:
     mov dword [temperature], 0x3f800000
     mov dword [streaming], 0
     mov dword [include_usage], 0
@@ -184,6 +204,38 @@ parameters:
     rep movsb
     jmp .rendered
 .chat:
+    cmp dword [template_id], 3
+    jne .messages
+    mov qword [inkling_effort_value], inkling_default_effort
+    getkey nodes,k_effort
+    test rax, rax
+    jz .messages
+    cmp byte [rax+J_TYPE], 'n'
+    je .messages
+    cmp byte [rax+J_TYPE], '"'
+    jne .bad
+    mov r8, rax
+    mov r9d, inkling_efforts
+.effort_name:
+    mov rdi, r9
+    mov rsi, [r8+J_DATA]
+    mov rcx, [r8+J_LEN]
+    call equal_bytes
+    sete dl
+    xor eax, eax
+    mov rdi, r9
+    mov rcx, -1
+    repne scasb                       ; cursor now points to the rendered value
+    test dl, dl
+    jnz .effort_found
+    repne scasb                       ; skip the value to the next name
+    mov r9, rdi
+    cmp byte [r9], 0
+    jne .effort_name
+    jmp .bad
+.effort_found:
+    mov [inkling_effort_value], rdi
+.messages:
     getkey nodes,k_messages
     test rax, rax
     jz .bad
@@ -424,7 +476,16 @@ parameters:
 inkling_effort:
     cmp byte [inkling_effort_emitted], 0
     jne .done
-    put '<|message_system|><|content_text|>Thinking effort level: 0<|end_message|>'
+    put '<|message_system|><|content_text|>Thinking effort level: '
+    mov rsi, [inkling_effort_value]
+.copy_value:
+    lodsb
+    test al, al
+    jz .end_value
+    stosb
+    jmp .copy_value
+.end_value:
+    put '<|end_message|>'
     mov byte [inkling_effort_emitted], 1
 .done:
     ret
