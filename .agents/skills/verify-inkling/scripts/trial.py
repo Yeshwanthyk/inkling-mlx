@@ -20,6 +20,13 @@ PY = ROOT / ".venv/bin/python"
 TESTS = ROOT / "llm.asm/00-engine/tests"
 
 
+def prefix_budget_mb(tokens, override):
+    """Use the qualified 96K snapshot budget and preserve the original shorter-context controls."""
+    if override is not None:
+        return override
+    return 1280 if tokens == 98304 else 1024
+
+
 def profile_identity(model):
     files = ("bin/serve", "llm.asm/00-engine/runtime/mlx/serve.py", "llm.asm/00-engine/runtime/mlx/adapter.py",
              "llm.asm/00-engine/runtime/mlx/inkling_cache.py", "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long")
@@ -119,11 +126,12 @@ def main():
     ap.add_argument("--step", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), default="high")
     ap.add_argument("--storage", choices=("memory", "temporary-file"), help="default follows bin/serve")
-    ap.add_argument("--prefix-mb", type=int, default=1024)
+    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (96K: 1280, shorter: 1024)")
     ap.add_argument("--memory-mb", type=int, help="set the optional MLX scheduling guideline in decimal MB")
     ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
+    args.prefix_mb = prefix_budget_mb(args.tokens, args.prefix_mb)
     if args.out.exists():
         ap.error("choose a fresh output filename")
     if args.step <= 0 or args.prefix_mb <= 0 or args.allocator_mb < 0:

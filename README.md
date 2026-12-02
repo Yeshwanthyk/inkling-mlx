@@ -2,7 +2,7 @@
 
 Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fateev’s `llm.asm/00-engine` handles HTTP, templates, streaming, cancellation and token accounting. LookAtMyQuant runs the model on the Mac GPU over Metal. A small Linux VM runs the x86-64 HTTP executable through Rosetta. The checkpoint stays on macOS.
 
-The original 64K configuration is pinned at [m4-pro-64k-ram-v1](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-64k-ram-v1). The prepared Mac runs the assembly service in the `inkling-local` tmux session. Attach with `tmux attach -t inkling-local` to see or stop it.
+The assembly HTTP profile with 96K checkpoint capacity is pinned at [m4-pro-96k-http-v2](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-96k-http-v2). The prepared listener uses the locked upstream MLX runtime. The lower-peak runtime is available as an opt-in copy. The original 64K configuration is pinned at [m4-pro-64k-ram-v1](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-64k-ram-v1). The prepared Mac runs the assembly service in the `inkling-local` tmux session. Attach with `tmux attach -t inkling-local` to see or stop it.
 
 ## Run
 
@@ -38,6 +38,8 @@ Both efforts passed five general answer checks and six cache scenarios passed. T
 ### Lower peak RAM on the same weights
 
 At 65,536 fresh tokens the experimental MLX runtime used **8.05–8.06 GB for the whole service**, down from **8.64–8.67 GB** on the tag. Fresh input ran at **165.6 tokens/s** versus 175.8–176.1. Generated output stayed near 20.5 tokens/s. On the two matched documents, both efforts returned the same answers and reused 65,472 tokens on the follow-up. At 16K high the service used 7.40 GB versus 7.94 GB. The saving comes from releasing prior-chunk arrays earlier and recomputing identical FP16 projection weights across passes. [16K](results/r2-both-high-16384-s21.json), [64K medium](results/r2-both-medium-65536-s31.json), [64K high](results/r2-both-high-65536-s41.json).
+
+At **98,304 fresh tokens** and medium effort, the same changes reduced whole-service peak from **9.30 to 8.69 GB**. Fresh input ran at 151.6 tok/s, generation at 18.7 tok/s, and first visible text took 663.9 s. A different question about the document took 7.4 s with 98,240 cached tokens. The full-budget replay passed as well. For short documents, an optional 6,200 MB MLX scheduling guideline brought the 16K high peak to 7.23 GB at 202.5 input tok/s. At 64K it saved only 3 MB and reduced speed, so the long-context profile uses the device default. [96K medium](results/r2-overlay-medium-98304-s31.json), [16K guideline](results/r2-overlay-limit-high-16384-s21.json), [64K guideline](results/r2-overlay-limit-medium-65536-s31.json).
 
 The runtime check compared all 200,058 final-token logits, 248 state tensors and decoder offsets at 13 prompt shapes. Every digest matched stock. After releasing the test cases, MLX reported 5.438 GB of active allocations in both processes. These checks cover this packed model and this M4 Pro. To try the candidate alongside the installed wheel, follow the [disposable runtime recipe](.agents/skills/verify-inkling/features/long-context.md). [Stock state](results/r2-parity-stock.json), [candidate state](results/r2-parity-both.json).
 

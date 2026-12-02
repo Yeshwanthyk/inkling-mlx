@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from trial import profile_identity
+from trial import prefix_budget_mb, profile_identity
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -22,10 +22,11 @@ def main():
     ap.add_argument("--memory-mb", type=int, help="set the optional MLX scheduling guideline in decimal MB")
     ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--storage", choices=("memory", "temporary-file"), default="temporary-file")
-    ap.add_argument("--prefix-mb", type=int, default=1024)
+    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (96K: 1280, shorter: 1024)")
     ap.add_argument("--output-tokens", type=int, default=2048)
     ap.add_argument("--dir", required=True, type=Path, help="fresh or interrupted sweep directory")
     args = ap.parse_args()
+    args.prefix_mb = prefix_budget_mb(args.tokens, args.prefix_mb)
     if min(args.steps) <= 0 or args.allocator_mb < 0 or args.prefix_mb <= 0 or not 1 <= args.output_tokens <= 8192:
         ap.error("invalid chunk, allocator, prefix or output budget")
     if args.memory_mb is not None and args.memory_mb <= 0:

@@ -1,2 +1,3 @@
 {"mode": "native-verify", "model": "inkling-mini", "models_route_s": 5.836, "launch_to_answer_s": 7.413, "answer": "4", "correct": true}
 {"mode": "local", "model": "inkling-mini", "models_route_s": 1.27, "launch_to_answer_s": 6.05, "answer": "4", "correct": true}
+{"mode": "local", "model": "inkling-mini", "models_route_s": 1.667, "launch_to_answer_s": 6.704, "answer": "4", "correct": true}
