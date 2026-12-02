@@ -239,20 +239,22 @@ def test_file_checkpoint():
         snap = cache.save(document(1030), 1024, state, None)
         assert 0 < cache.file_bytes == cache.file_bytes_written and cache.file_fallbacks == 0
         assert os.fstat(snap.state.file.fileno()).st_nlink == 0
-        a = snap.state.clone()
+        a, b = snap.state.clone(), snap.state.clone()
         for original, restored in zip(state.state, a.state, strict=True):
             assert original.dtype == restored.dtype and original.shape == restored.shape
             assert mx.array_equal(original, restored).item()
+        # The live decoder may advance immediately after the synchronous file write.
         state.kv_u8[0][0, 0, 0, 0] = 17
         state.kv_len[0] = 3
         state.l18_state.prompt_h_sum[0] = 42
         a.kv_u8[0][0, 0, 0, 0] = 255
         a.kv_len[0] = 0
         a.l18_state.prompt_h_sum[0] = 99
-        b = snap.state.clone()
-        assert b.kv_u8[0][0, 0, 0, 0].item() == 0 and b.kv_len == [8, 12]
-        assert b.seq_len == 1030 and b.router_mode == "he"
-        assert b.l18_state.prompt_h_sum.tolist() == [1, 2, 3, 4] and b.l18_state.prompt_h_count == 7
+        # Both a previously restored branch and a new restore must still see the saved state.
+        for branch in (b, snap.state.clone()):
+            assert branch.kv_u8[0][0, 0, 0, 0].item() == 0 and branch.kv_len == [8, 12]
+            assert branch.seq_len == 1030 and branch.router_mode == "he"
+            assert branch.l18_state.prompt_h_sum.tolist() == [1, 2, 3, 4] and branch.l18_state.prompt_h_count == 7
         with patch.object(inkling_cache, "TemporaryFile", side_effect=OSError("volume full")):
             fallback = cache.save(document(2000), 1792, state, snap)
         assert cache.file_bytes == 0 and cache.file_fallbacks == 1
