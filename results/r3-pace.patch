@@ -1,27 +1,17 @@
 --- a/runtime_mlx/inkling/model.py
 +++ b/runtime_mlx/inkling/model.py
-@@ -2149,2 +2149,4 @@
- 
+@@ -2149,0 +2150,2 @@
 +        submit = mx.eval if T >= 16 else mx.async_eval
 +
-         # 1. Pre-loop layers (L0..5)
-@@ -2161,3 +2163,3 @@
-             if (visit & 3) == 0:
+@@ -2162 +2164 @@
 -                mx.async_eval(h)
 +                submit(h)
- 
-@@ -2196,3 +2198,3 @@
-             if (visit & 3) == 0:
+@@ -2197 +2199 @@
 -                mx.async_eval(h)
 +                submit(h)
- 
-@@ -2226,3 +2228,3 @@
-                 if (visit & 3) == 0:
+@@ -2227 +2229 @@
 -                    mx.async_eval(h)
 +                    submit(h)
-         if cache_loop_w:
-@@ -2244,3 +2246,3 @@
-             if (visit & 3) == 0 and visit < 48:
+@@ -2245 +2247 @@
 -                mx.async_eval(h)
 +                submit(h)
- 
