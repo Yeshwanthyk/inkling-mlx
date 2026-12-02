@@ -16,10 +16,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--url", default="http://127.0.0.1:18080")
     ap.add_argument("--effort", default="none", choices=["none", "medium", "high"])
+    ap.add_argument("--max-tokens", type=int, default=1024, choices=range(1, 8193), metavar="1..8192")
     args = ap.parse_args()
     results = []
     for name, prompt, expected in CASES:
-        payload = dict(model="inkling-mini", temperature=0, max_tokens=1024,
+        payload = dict(model="inkling-mini", temperature=0, max_tokens=args.max_tokens,
                        reasoning_effort=args.effort, messages=[dict(role="user", content=prompt)])
         req = urllib.request.Request(args.url + "/v1/chat/completions",
                                      data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})

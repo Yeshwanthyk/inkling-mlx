@@ -39,10 +39,12 @@ def main():
     ap.add_argument("--url", default="http://127.0.0.1:8080")
     ap.add_argument("--prompt-tokens", type=int, required=True)
     ap.add_argument("--seed", type=int, default=11)
-    ap.add_argument("--max-tokens", type=int, default=96)
+    ap.add_argument("--max-tokens", type=int)
     ap.add_argument("--effort", choices=("none", "medium", "high"), default="high")
     ap.add_argument("--follow-up", action="store_true", help="Ask about an ordinary named record in turn two")
     args = ap.parse_args()
+    if args.max_tokens is None:
+        args.max_tokens = 2048 if args.family == "inkling" else 96
     if args.follow_up and args.prompt_tokens < 4096:
         ap.error("--follow-up needs a long record (at least 4096 prompt tokens)")
     tok = load_tokenizer(args.model)

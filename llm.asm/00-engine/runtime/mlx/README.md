@@ -26,10 +26,9 @@ Dependencies are an arm64 Python 3.12 environment with `mlx-lm==0.32.2`, `mlx==0
 
 ```sh
 uv venv --python 3.12
-uv pip install 'mlx==0.32.5' 'mlx-metal==0.32.5' 'mlx-lm==0.32.2' 'transformers==5.25.1'
-uv pip install 'lookatmyquant @ git+https://github.com/ShinMegamiBoson/lookatmyquant.git@2021877957890c2e7059b8a524a8b3b3d74d0821'
-.venv/bin/hf download shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB \
-  --revision 5e4fec653bd6de51ff10bb5e1e11b4bdbe09fb45 --local-dir models/inkling-2-mini
+uv pip sync requirements.lock
+.venv/bin/hf download shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB \
+  --revision d470c9c15fdccf7380c401c7fd72e291d92c6b0d --local-dir models/inkling-5.4
 # Optional Qwen checkpoint
 .venv/bin/hf download mlx-community/Qwen3.5-4B-4bit \
   --revision 0e7ffd5c629ef7719d4cbc04069232580bfa9d9c --local-dir qwen-4b
@@ -56,7 +55,7 @@ The assembly renderer supports plain system, user and assistant messages with st
 
 ```sh
 .venv/bin/python llm.asm/00-engine/tests/bench_mlx_http.py --family inkling --model models/inkling-5.4 --model-id inkling-mini \
-  --url http://127.0.0.1:8080 --prompt-tokens 16384 --seed 21 --max-tokens 192 --follow-up
+  --url http://127.0.0.1:8080 --prompt-tokens 16384 --seed 21 --effort high --max-tokens 2048 --follow-up
 /usr/bin/time -l .venv/bin/python llm.asm/00-engine/tests/bench_mlx.py \
   --family qwen --model ./qwen-4b --prompt-tokens 65536 --seed 11 \
   --prefill-step 512 --max-tokens 96

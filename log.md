@@ -47,3 +47,21 @@ Six warmed 4,096-square FP16 GEMMs had median 6.00 TFLOP/s. Six single-operation
 A rough 64K prefill model uses two operations per active parameter (about 10.8 billion operations/input token), plus attention over eight global and forty sliding visits (about 3.72 billion more, averaged over a fresh 65,536-token sequence). At the measured large-GEMM rate this corresponds to roughly 413 input tokens/s. Routing, packed-weight unpacking, nonlinear layers and kernel scheduling make this an arithmetic reference only. The real high-effort control produced 251 input tok/s. Decreasing temporary buffers can spend some of that headroom while preserving the 100 tok/s floor.
 
 The original model card also measures the quality cost of the 5.38 GB checkpoint. On the author's unconstrained-closure comparison with effort zero, the original versus packed scores were 94.0% versus 92.5% on the 200-example GSM8K subset and 89.6% versus 76.8% on strict HumanEval. Our release gates compare this same packed checkpoint across memory settings. [Pinned model card](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB/blob/d470c9c15fdccf7380c401c7fd72e291d92c6b0d/README.md).
+
+### Smaller prefill chunks at 16K
+
+Each row used 16,384 fresh input tokens, high reasoning, seed 21, a 2,048-token output budget, Q4 global KV and the same 5.38 GB weights. The process was restarted and warmed with an unrelated short chat before each trial. All five retrieved three passkeys and a different fact in the follow-up under normal Mac memory pressure.
+
+| Chunk | MLX allocator cap, MB | Peak process, GB | End process, GB | Fresh input tok/s | First visible, s | Follow-up visible, s |
+|---:|---:|---:|---:|---:|---:|---:|
+| 256 | 128 | 8.167 | 6.393 | 335.3 | 133.25 | 5.37 |
+| 128 | 128 | 7.943 | 6.393 | 284.6 | 71.30 | 5.04 |
+| 64 | 128 | 7.672 | 6.381 | 214.9 | 93.34 | 4.86 |
+| 64 | 32 | 7.852 | 6.292 | 205.7 | 96.82 | 4.88 |
+| 32 | 128 | 7.925 | 6.393 | 119.2 | 147.52 | 5.43 |
+
+At the same allocator limit, chunk 64 used 495 MB less peak process memory than chunk 256 on this seed. Lowering the allocator limit further reduced end-of-request memory by 89 MB but raised the measured peak by 180 MB. Kept 128 MB for the context sweep. The different chunk sizes generated different amounts of private reasoning even at temperature zero. The 256-token run reached the answer reserve. Each row is a single observation. [256](results/anchor256-high-16384-s21.json), [128](results/anchor128-high-16384-s21.json), [64](results/anchor64-high-16384-s21.json), [smaller allocator](results/allocator32-high-16384-s21.json), [32](results/chunk32-high-16384-s21.json).
+
+At 65,536 fresh tokens with chunk 64, high reasoning read 170.1 input tok/s. It returned all three passkeys in 481.43 s to first visible text and the name in 8.57 s on the follow-up, with 65,472 tokens reused. The run reached the response reserve, decoded at 20.45 tok/s, peaked at 9.292 GB physical footprint and briefly saw warning system pressure. It failed the normal-pressure gate. MLX peak increased from 8.000 GB on the fresh request to 8.812 GB on the follow-up. The retained checkpoint was about 818 MB, and the follow-up advanced its boundary by only 64 tokens. [Request data](results/lean-high-65536-s41.json).
+
+The host MLX adapter still rejected output budgets over 2,048 even after enlarging the assembly build. Aligned the adapter limit with the 8,192-token long build. The binary-frame boundary check accepted 2,048, 2,049 and 8,192 and rejected 0 and 8,193. Increased Pi’s advertised total context to 73,728 so a 65,536-token input leaves 8,192 tokens for the answer. `pi --list-models inkling` showed the new window and thinking support.

@@ -1,0 +1,133 @@
+{
+  "passed": true,
+  "effort": "high",
+  "seed": 21,
+  "tokens": 16384,
+  "step": 32,
+  "output_tokens": 2048,
+  "prefix_mb": 1024,
+  "allocator_mb": 128,
+  "global_kv": "q4",
+  "model": "inkling-5.4",
+  "commit": "7572a7872c9f74563e045843537ec0285d0471e2",
+  "platform": {
+    "chip": "Apple M4 Pro",
+    "ram_bytes": 25769803776,
+    "macos": "26.6",
+    "power": "Now drawing from 'AC Power'",
+    "mlx": "0.32.5"
+  },
+  "source_sha256": {
+    "bin/serve": "88f6f11f745ec64bc1582c775b7ca7a6dd78a38795de501747a850dd62b20397",
+    "llm.asm/00-engine/runtime/mlx/adapter.py": "b305c0b24f3d01588fbfb3627b8ecde757b4f5f2dd0ad128be76c8c070d9ffe6",
+    "llm.asm/00-engine/runtime/mlx/inkling_cache.py": "d19b7361df0aa9c8e80970154b35ea3c555863233aeb8ba60a7c5054d21f11f7",
+    "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long": "e0bebe32bf9b77ca8a47a45a2547acc5b0e1c3193559b5b721242231fff03bee"
+  },
+  "memory": {
+    "idle_gb": 6.005,
+    "peak_gb": 7.925,
+    "end_gb": 6.393,
+    "samples": 746,
+    "worst_pressure": {
+      "level": 1,
+      "name": "normal"
+    }
+  },
+  "response": {
+    "family": "inkling",
+    "seed": 21,
+    "usage": {
+      "prompt_tokens": 16384,
+      "completion_tokens": 256,
+      "total_tokens": 16640,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "reply": "888351, 380716, 559651",
+    "wall_s": 147.9969249581918,
+    "bytes": 70839,
+    "ttft_s": 147.52092908299528,
+    "events": 10,
+    "visible_tokens": 10,
+    "total_tokens_per_s": 1.7297656696064352,
+    "visible_tokens_per_s": 23.957390468373735,
+    "decode_tokens_per_s": null,
+    "reasoning_effort": "high",
+    "correct": true,
+    "expected": [
+      "888351",
+      "380716",
+      "559651"
+    ],
+    "follow_up": {
+      "family": "inkling",
+      "seed": 21,
+      "usage": {
+        "prompt_tokens": 16422,
+        "completion_tokens": 105,
+        "total_tokens": 16527,
+        "prompt_tokens_details": {
+          "cached_tokens": 16320
+        }
+      },
+      "reply": "Ada Nkem",
+      "wall_s": 5.604920416139066,
+      "bytes": 71019,
+      "ttft_s": 5.427280416013673,
+      "events": 3,
+      "visible_tokens": 3,
+      "total_tokens_per_s": 18.733539855027765,
+      "visible_tokens_per_s": 24.345350777456982,
+      "decode_tokens_per_s": null,
+      "question": "Who recorded the cycles in archive entry 17008? Reply with just the person's full name.",
+      "expected": "Ada Nkem",
+      "correct": true
+    }
+  },
+  "runtime": [
+    {
+      "mode": "serial",
+      "prompt_tokens": 16384,
+      "prompt_cached_tokens": 0,
+      "tokens": 256,
+      "generated_tokens": 257,
+      "prompt_s": 137.459,
+      "rounds_s": 10.5072,
+      "decode_tok_s": 24.36,
+      "median_step_ms": 40.67,
+      "temp": 0.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "thinking_capped": false,
+      "thinking_tokens": 240,
+      "active_gb": 6.174,
+      "peak_gb": 6.975,
+      "retained_prefix_bytes": 364609280,
+      "retained_prefixes": 1,
+      "peak_mlx_gb": 6.975
+    },
+    {
+      "mode": "serial",
+      "prompt_tokens": 16422,
+      "prompt_cached_tokens": 16320,
+      "tokens": 105,
+      "generated_tokens": 106,
+      "prompt_s": 1.2266,
+      "rounds_s": 4.3536,
+      "decode_tok_s": 24.12,
+      "median_step_ms": 40.98,
+      "temp": 0.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "thinking_capped": false,
+      "thinking_tokens": 96,
+      "active_gb": 6.172,
+      "peak_gb": 7.389,
+      "retained_prefix_bytes": 364609536,
+      "retained_prefixes": 1,
+      "peak_mlx_gb": 7.389
+    }
+  ],
+  "fresh_input_tok_s": 119.19190449515855
+}

@@ -13,7 +13,7 @@ import mlx.core as mx, runpy, sys
 mx.set_cache_limit(128_000_000)
 runpy.run_module("runtime_mlx.server", run_name="__main__")
 ' "$model" --model-id inkling-mini --port "$port" --host 127.0.0.1 \
-        --context 65536 --max-batch 1 --prompt-cache 1 --reasoning-effort high --prefill-chunk 256 "$@"
+        --context 73728 --max-batch 1 --prompt-cache 1 --reasoning-effort high --prefill-chunk 256 "$@"
 fi
 exec "$root/.venv/bin/python" "$root/llm.asm/00-engine/runtime/mlx/serve.py" \
     --model "$model" --model-id inkling-mini --port "$port" --prefill-step 256 \

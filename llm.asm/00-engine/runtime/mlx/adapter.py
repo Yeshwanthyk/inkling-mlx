@@ -18,6 +18,8 @@ from mlx_lm.tokenizer_utils import _byte_decoder
 HEADER = struct.Struct("<IIQ")
 OPTIONS = struct.Struct("<If")
 MAX_PROMPT_BYTES = 2 * 1024**2 + 64 * 1024
+# Match MAX_GEN in the assembly server's long-context build.
+MAX_GENERATED_TOKENS = 8192
 BEGIN, NEXT, CANCEL = 0x1001, 0x1002, 0x1003
 READY, TOKEN, END, ACK, ERROR = range(0x1101, 0x1106)
 
@@ -184,7 +186,7 @@ def serve(source, sink, model_path, prefill_step=512, kv_bits=None, prefix_cache
                     if generator is not None:
                         generator.close()
                     limit, temperature = OPTIONS.unpack_from(payload)
-                    if not (1 <= limit <= 2048 and math.isfinite(temperature) and 0 <= temperature <= 2):
+                    if not (1 <= limit <= MAX_GENERATED_TOKENS and math.isfinite(temperature) and 0 <= temperature <= 2):
                         raise ValueError("invalid generation settings")
                     ids = tokenizer.encode(payload[OPTIONS.size:].decode(), add_special_tokens=False)
                     if not ids or len(ids) + limit > context_limit:
