@@ -1,0 +1,51 @@
+{
+  "family": "inkling",
+  "seed": 21,
+  "usage": {
+    "prompt_tokens": 16384,
+    "completion_tokens": 31,
+    "total_tokens": 16415,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "reply": "888351, 380716, 559651",
+  "wall_s": 49.90362650016323,
+  "bytes": 70812,
+  "ttft_s": 49.420802833046764,
+  "events": 10,
+  "visible_tokens": 10,
+  "total_tokens_per_s": 0.6211973392334244,
+  "visible_tokens_per_s": 23.55301607432378,
+  "decode_tokens_per_s": null,
+  "correct": true,
+  "expected": [
+    "888351",
+    "380716",
+    "559651"
+  ],
+  "follow_up": {
+    "family": "inkling",
+    "seed": 21,
+    "usage": {
+      "prompt_tokens": 16422,
+      "completion_tokens": 25,
+      "total_tokens": 16447,
+      "prompt_tokens_details": {
+        "cached_tokens": 16383
+      }
+    },
+    "reply": "Ada Nkem",
+    "wall_s": 3.849185375031084,
+    "bytes": 70992,
+    "ttft_s": 3.669140333076939,
+    "events": 3,
+    "visible_tokens": 3,
+    "total_tokens_per_s": 6.494880751176634,
+    "visible_tokens_per_s": 23.408330904734573,
+    "decode_tokens_per_s": null,
+    "question": "Who recorded the cycles in archive entry 17008? Reply with just the person's full name.",
+    "expected": "Ada Nkem",
+    "correct": true
+  }
+}

@@ -1,0 +1,1 @@
+{"stream_gb_s": [109.1, 92.0, 106.2, 110.5, 110.3, 109.5], "gemm_tflops": [5.71, 5.66, 5.69, 5.76, 5.66, 5.64], "stream_median_gb_s": 109.3, "gemm_median_tflops": 5.68}

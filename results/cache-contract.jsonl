@@ -1,0 +1,6 @@
+{"case": "cold", "correct": true, "passed": true, "cached": 0, "prompt": 1156, "reply": "MAPLE", "ttft_s": 4.062}
+{"case": "identical retry", "correct": true, "passed": true, "cached": 1155, "prompt": 1156, "reply": "MAPLE", "ttft_s": 0.724}
+{"case": "new turn", "correct": true, "passed": true, "cached": 1155, "prompt": 1170, "reply": "MAPLE", "ttft_s": 1.737}
+{"case": "edited final question", "correct": true, "passed": true, "cached": 1024, "prompt": 1160, "reply": "MAPLE", "ttft_s": 1.105}
+{"case": "edited opening fact", "correct": true, "passed": true, "cached": 0, "prompt": 1157, "reply": "BIRCH", "ttft_s": 3.803}
+{"case": "return to earlier document", "correct": true, "passed": true, "cached": 1024, "prompt": 1156, "reply": "MAPLE", "ttft_s": 1.178}

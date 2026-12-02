@@ -1,0 +1,51 @@
+{
+  "family": "inkling",
+  "seed": 31,
+  "usage": {
+    "prompt_tokens": 16384,
+    "completion_tokens": 28,
+    "total_tokens": 16412,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "reply": "355843, 513693, 686312",
+  "wall_s": 57.395036374917254,
+  "bytes": 70907,
+  "ttft_s": 56.91052662488073,
+  "events": 10,
+  "visible_tokens": 10,
+  "total_tokens_per_s": 0.48784706428440466,
+  "visible_tokens_per_s": 23.227946962346028,
+  "decode_tokens_per_s": null,
+  "correct": true,
+  "expected": [
+    "355843",
+    "513693",
+    "686312"
+  ],
+  "follow_up": {
+    "family": "inkling",
+    "seed": 31,
+    "usage": {
+      "prompt_tokens": 16422,
+      "completion_tokens": 24,
+      "total_tokens": 16446,
+      "prompt_tokens_details": {
+        "cached_tokens": 16383
+      }
+    },
+    "reply": "Ines Park",
+    "wall_s": 1.5131092080846429,
+    "bytes": 71087,
+    "ttft_s": 1.3752183748874813,
+    "events": 2,
+    "visible_tokens": 2,
+    "total_tokens_per_s": 15.861379913469833,
+    "visible_tokens_per_s": 23.748785677189062,
+    "decode_tokens_per_s": null,
+    "question": "Who recorded the cycles in archive entry 76707? Reply with just the person's full name.",
+    "expected": "Ines Park",
+    "correct": true
+  }
+}

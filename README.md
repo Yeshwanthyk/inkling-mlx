@@ -15,15 +15,16 @@ pi --no-tools --no-mcp --model inkling-local/inkling-mini
 
 For Pi coding tools, select the native tool-calling server by starting `bin/serve --tools` on the same port instead. This mode uses LookAtMyQuant’s function-call grammar and OpenAI tool response parser. Select the same model in Pi. Use one serving mode at a time.
 
-The launcher selects `models/inkling-5.4`. Set `INKLING_WEIGHTS="$PWD/models/inkling-2-mini"` to use the original flash-split quantization. Both directories hold the same 26.4B-parameter model architecture. Quantization affects answer quality as well as speed.
+The launcher selects `models/inkling-5.4`. Set `INKLING_WEIGHTS="$PWD/models/inkling-2-mini"` to use the original flash-split quantization. The flash-split download is optional. Both artifacts hold the same 26.4B-parameter model architecture. Quantization affects answer quality as well as speed.
 
 ## Reproduce
 
-Use an arm64 Python 3.12 environment, Lima, NASM and an ELF linker. Install the pinned dependencies with `uv venv --python 3.12 && uv pip install -r requirements.txt`. Create the Lima guest and build the server following the [backend instructions](llm.asm/00-engine/runtime/mlx/README.md).
+Use an arm64 Python 3.12 environment, Lima, NASM and an ELF linker. Install the pinned environment with `uv venv --python 3.12 && uv pip sync requirements.lock`. Create the Lima guest and build the server following the [backend instructions](llm.asm/00-engine/runtime/mlx/README.md).
 
 ```sh
 .venv/bin/hf download shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB \
   --revision d470c9c15fdccf7380c401c7fd72e291d92c6b0d --local-dir models/inkling-5.4
+# Optional comparison with the retired flash baseline
 .venv/bin/hf download shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB \
   --revision 5e4fec653bd6de51ff10bb5e1e11b4bdbe09fb45 --local-dir models/inkling-2-mini
 .venv/bin/python llm.asm/00-engine/tests/bench_mlx_http.py --family inkling \
@@ -32,7 +33,7 @@ Use an arm64 Python 3.12 environment, Lima, NASM and an ELF linker. Install the 
 .venv/bin/python llm.asm/00-engine/tests/test_inkling_cache.py
 ```
 
-The latency target is 71.57 seconds to the first visible answer with 16,384 fresh prompt tokens, all three values retrieved in order, on the 24 GB M4 Pro. Warm follow-ups have their own measurements. See [log.md](log.md) for the experiment history and [results](results/) for the recorded outputs.
+The two fresh 16K trials took 49.42 and 56.91 seconds to first visible text, down from 357.87 and 364.56 seconds. At 64K the first measured profile processed 237 input tok/s, took 278.10 s to visible text and used 8.935 GB peak MLX memory. Its 3.10 s follow-up reused 65,280 tokens. The RAM experiments target at least 100 fresh input tok/s and preserve the working checkpoint’s precision. Warm follow-ups have their own measurements. See [log.md](log.md) for the experiment history and [results](results/) for the recorded outputs.
 
 ## References and pins
 

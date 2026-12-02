@@ -1,0 +1,51 @@
+{
+  "family": "inkling",
+  "seed": 31,
+  "usage": {
+    "prompt_tokens": 32768,
+    "completion_tokens": 29,
+    "total_tokens": 32797,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "reply": "355843, 513693, 686312",
+  "wall_s": 118.36694141710177,
+  "bytes": 141876,
+  "ttft_s": 117.83448587497696,
+  "events": 10,
+  "visible_tokens": 10,
+  "total_tokens_per_s": 0.24500083936282274,
+  "visible_tokens_per_s": 21.196636467218692,
+  "decode_tokens_per_s": null,
+  "correct": true,
+  "expected": [
+    "355843",
+    "513693",
+    "686312"
+  ],
+  "follow_up": {
+    "family": "inkling",
+    "seed": 31,
+    "usage": {
+      "prompt_tokens": 32806,
+      "completion_tokens": 25,
+      "total_tokens": 32831,
+      "prompt_tokens_details": {
+        "cached_tokens": 32512
+      }
+    },
+    "reply": "Ada Nkem",
+    "wall_s": 2.9807599161285907,
+    "bytes": 142056,
+    "ttft_s": 2.7581257501151413,
+    "events": 3,
+    "visible_tokens": 3,
+    "total_tokens_per_s": 8.387122983212276,
+    "visible_tokens_per_s": 19.6733325936959,
+    "decode_tokens_per_s": null,
+    "question": "Who recorded the cycles in archive entry 43898? Reply with just the person's full name.",
+    "expected": "Ada Nkem",
+    "correct": true
+  }
+}

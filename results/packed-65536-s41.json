@@ -1,0 +1,51 @@
+{
+  "family": "inkling",
+  "seed": 41,
+  "usage": {
+    "prompt_tokens": 65536,
+    "completion_tokens": 31,
+    "total_tokens": 65567,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "reply": "202580, 751433, 369381",
+  "wall_s": 278.65640058298595,
+  "bytes": 282229,
+  "ttft_s": 278.0977240828797,
+  "events": 10,
+  "visible_tokens": 10,
+  "total_tokens_per_s": 0.11124811752087485,
+  "visible_tokens_per_s": 20.20780924295096,
+  "decode_tokens_per_s": null,
+  "correct": true,
+  "expected": [
+    "202580",
+    "751433",
+    "369381"
+  ],
+  "follow_up": {
+    "family": "inkling",
+    "seed": 41,
+    "usage": {
+      "prompt_tokens": 65574,
+      "completion_tokens": 26,
+      "total_tokens": 65600,
+      "prompt_tokens_details": {
+        "cached_tokens": 65280
+      }
+    },
+    "reply": "Sana Iqbal",
+    "wall_s": 3.3699363749474287,
+    "bytes": 282409,
+    "ttft_s": 3.1047874591313303,
+    "events": 4,
+    "visible_tokens": 4,
+    "total_tokens_per_s": 7.715279194375176,
+    "visible_tokens_per_s": 19.780681718592056,
+    "decode_tokens_per_s": null,
+    "question": "Who recorded the cycles in archive entry 99227? Reply with just the person's full name.",
+    "expected": "Sana Iqbal",
+    "correct": true
+  }
+}

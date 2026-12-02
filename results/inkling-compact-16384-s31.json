@@ -1,0 +1,27 @@
+{
+ "family": "inkling",
+ "seed": 31,
+ "usage": {
+  "prompt_tokens": 16384,
+  "completion_tokens": 28,
+  "total_tokens": 16412,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "reply": "355843, 513693, 686312",
+ "wall_s": 366.47599554108456,
+ "bytes": 70911,
+ "ttft_s": 364.5561342081055,
+ "events": 10,
+ "visible_tokens": 10,
+ "total_tokens_per_s": 0.07640336704361582,
+ "visible_tokens_per_s": 5.830216640362903,
+ "decode_tokens_per_s": null,
+ "correct": true,
+ "expected": [
+  "355843",
+  "513693",
+  "686312"
+ ]
+}
