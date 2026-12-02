@@ -1,0 +1,7 @@
+asm-llm-server 1  Traceback (most recent call last):
+  File "/tmp/inkling-suite.XXNCmIbe/test_server.py", line 390, in <module>
+    check_elf()
+  File "/tmp/inkling-suite.XXNCmIbe/test_server.py", line 146, in check_elf
+    assert subprocess.run([BINARY, *args], stderr=subprocess.DEVNULL).returncode == 1
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

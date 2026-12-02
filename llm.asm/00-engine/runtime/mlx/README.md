@@ -8,7 +8,7 @@ Run these commands from the directory containing `llm.asm`, `.venv` and `models/
 
 ```sh
 LAMQ_SPLIT_CACHE_MB=256 LAMQ_GLOBAL_KV=q4 .venv/bin/python llm.asm/00-engine/runtime/mlx/serve.py \
-  --model models/inkling-5.4 --model-id inkling-mini --port 8080 --prefill-step 64 --mlx-cache-mb 128 \
+  --model models/inkling-5.4 --model-id inkling-mini --port 8080 --prefill-step 64 --mlx-cache-mb 0 \
   --inkling-prefix-cache --inkling-prefix-storage temporary-file
 ```
 
@@ -33,11 +33,13 @@ uv pip sync requirements.lock
 .venv/bin/hf download mlx-community/Qwen3.5-4B-4bit \
   --revision 0e7ffd5c629ef7719d4cbc04069232580bfa9d9c --local-dir qwen-4b
 make -C llm.asm/00-engine/runtime/http-server LD="${ELF_LD:-ld.lld}" build/asm-llm-server-long
-limactl start --name=llm-asm-mlx --vm-type=vz --rosetta --memory=1 --cpus=2 \
+limactl start --name=llm-asm-mlx --vm-type=vz --rosetta --memory=0.375 --cpus=2 \
   --disk=4 --mount-none --tty=false \
   --set '.containerd.system=false | .containerd.user=false' template:alpine
 limactl shell --workdir /tmp llm-asm-mlx sudo apk add socat
 ```
+
+The 384 MiB guest passed the standard and long server suites on the M4 Pro. NASM reserves large HTTP buffers with anonymous mappings so unused client slots stay off the resident set. Give the guest more memory for workloads that keep many large request bodies in flight.
 
 The long-context build accepts a 2 MiB HTTP body and a rendered prompt up to 2 MiB plus 64 KiB. A queued request or an active prefill has a 30-minute timeout. The original `make all` build retains its upstream limits. The model window includes both input and reserved output, and the long-context HTTP server accepts up to 8,192 new tokens. A token budget and a byte budget constrain the request independently.
 

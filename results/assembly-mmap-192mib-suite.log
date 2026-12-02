@@ -1,0 +1,21 @@
+asm-llm-server 0 25 sequential + 96 mixed concurrent completions (16 clients); fds 10->10; CPU mock median headers 0.188 ms, first content 0.228 ms, 26426 byte tokens/s
+PASS: HTTP, templates, JSON, SSE, IPC, concurrency, abort recovery; all servers and children reaped.
+
+asm-llm-server-long 1  e.XXBjPFnB/test_server.py", line 48, in server
+    assert match, line
+           ^^^^^
+AssertionError: b'asm-llm-server: socket or engine failure\n'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/tmp/inkling-suite.XXBjPFnB/test_server.py", line 391, in <module>
+    with server("--mock") as app:
+         ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "/tmp/inkling-suite.XXBjPFnB/test_server.py", line 70, in server
+    assert proc.returncode == 0, (proc.returncode, diagnostic)
+           ^^^^^^^^^^^^^^^^^^^^
+AssertionError: (1, b'')

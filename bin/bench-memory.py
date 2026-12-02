@@ -9,6 +9,7 @@ starts is the idle baseline. Prints one JSON record on stdout: this wrapper's fi
 command's own JSON. The monitored PID is never signalled, only the command this wrapper starts.
 """
 import argparse
+from collections import Counter
 import ctypes
 import json
 import subprocess
@@ -132,6 +133,7 @@ def main():
         "idle_gb": round(footprint[0], 3) if footprint else None,
         "end_gb": round(footprint[-1], 3) if footprint else None,
         "worst_pressure": {"level": worst, "name": PRESSURE.get(worst, f"level_{worst}")},
+        "pressure_samples": Counter(PRESSURE.get(level, f"level_{level}") for _, level in samples),
         "stdout_bytes": len(raw), "benchmark": benchmark,
     }), flush=True)
     if not samples:

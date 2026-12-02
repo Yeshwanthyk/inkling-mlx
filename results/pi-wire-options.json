@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "requests": [
+    {
+      "path": "/v1/chat/completions",
+      "model": "inkling-mini",
+      "reasoning_effort": "medium",
+      "max_tokens": 8192,
+      "stream": true
+    },
+    {
+      "path": "/v1/chat/completions",
+      "model": "inkling-mini",
+      "reasoning_effort": "high",
+      "max_tokens": 8192,
+      "stream": true
+    }
+  ],
+  "scope": "Pi request encoding; isolated HTTP listener"
+}

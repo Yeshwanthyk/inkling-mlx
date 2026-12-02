@@ -20,6 +20,13 @@ PY = ROOT / ".venv/bin/python"
 TESTS = ROOT / "llm.asm/00-engine/tests"
 
 
+def profile_identity(model):
+    files = ("bin/serve", "llm.asm/00-engine/runtime/mlx/serve.py", "llm.asm/00-engine/runtime/mlx/adapter.py",
+             "llm.asm/00-engine/runtime/mlx/inkling_cache.py", "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long")
+    return dict(source_sha256={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files},
+                model_manifest_sha256=hashlib.sha256((model / "manifest.json").read_bytes()).hexdigest())
+
+
 def get_models(url):
     with urllib.request.urlopen(url + "/v1/models", timeout=2) as response:
         return [m["id"] for m in json.load(response)["data"]]
@@ -37,16 +44,18 @@ def warmup(url):
 
 
 @contextlib.contextmanager
-def server(step, prefix_mb, allocator_mb, log, port):
+def server(step, prefix_mb, allocator_mb, log, port, storage):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", port))
         port = probe.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
     env = dict(os.environ, INKLING_PORT=str(port), LAMQ_GLOBAL_KV="q4")
-    proc = subprocess.Popen([ROOT / "bin/serve", "--prefill-step", str(step),
-                             "--inkling-prefix-cache-mb", str(prefix_mb), "--mlx-cache-mb", str(allocator_mb)],
-                            cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+    cmd = [ROOT / "bin/serve", "--prefill-step", str(step), "--inkling-prefix-cache-mb", str(prefix_mb),
+           "--mlx-cache-mb", str(allocator_mb)]
+    if storage is not None:
+        cmd.extend(["--inkling-prefix-storage", storage])
+    proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
     try:
         for _ in range(180):
             if proc.poll() is not None:
@@ -67,16 +76,45 @@ def server(step, prefix_mb, allocator_mb, log, port):
         proc.wait(timeout=30)
 
 
+def measure(args, pid, url, model, output_tokens, follow_up):
+    cmd = [PY, TESTS / "bench_mlx_http.py", "--family", "inkling", "--model", model,
+           "--url", url, "--model-id", "inkling-mini", "--prompt-tokens", str(args.tokens),
+           "--seed", str(args.seed), "--effort", args.effort, "--max-tokens", str(output_tokens)]
+    if follow_up:
+        cmd.append("--follow-up")
+    raw = subprocess.check_output([PY, ROOT / "bin/bench-memory.py", "--pid", str(pid), "--", *cmd],
+                                  cwd=ROOT, text=True)
+    run = json.loads(raw)
+    memory = {k: run[k] for k in ("idle_gb", "peak_gb", "end_gb", "samples", "worst_pressure", "pressure_samples")}
+    return run["benchmark"], memory
+
+
+def finish_service_sample(proc, path, report):
+    try:
+        status = proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        raise RuntimeError("service sampler did not stop after the owned server exited")
+    if status != 0:
+        raise RuntimeError(f"service sampler exited with status {status}")
+    report["service_memory"] = json.loads(path.read_text())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output-tokens", type=int, default=2048, choices=range(1,8193), metavar="1..8192")
+    ap.add_argument("--retry-output-tokens", type=int, choices=range(1, 8193), metavar="1..8192",
+                    help="replay the original document after its follow-up with this output allowance")
+    ap.add_argument("--service-memory", action="store_true", help="also sample MLX, the HTTP VM, Lima and SSH together")
     ap.add_argument("--port", type=int, default=0, help="an unused loopback port; default picks one")
     ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536), default=16384)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--step", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), default="high")
+    ap.add_argument("--storage", choices=("memory", "temporary-file"), help="default follows bin/serve")
     ap.add_argument("--prefix-mb", type=int, default=1024)
-    ap.add_argument("--allocator-mb", type=int, default=128)
+    ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     if args.out.exists():
@@ -94,30 +132,39 @@ def main():
         "power": subprocess.check_output(["pmset", "-g", "batt"], text=True).splitlines()[0],
         "mlx": metadata.version("mlx"),
     }
-    files = ("bin/serve", "llm.asm/00-engine/runtime/mlx/adapter.py", "llm.asm/00-engine/runtime/mlx/inkling_cache.py",
-             "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long")
-    report["source_sha256"] = {f: hashlib.sha256((ROOT/f).read_bytes()).hexdigest() for f in files}
+    report.update(profile_identity(model))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with tempfile.TemporaryFile(mode="w+") as log:
-            with server(args.step, args.prefix_mb, args.allocator_mb, log, args.port) as (pid, url):
-                cmd = [PY, TESTS / "bench_mlx_http.py", "--family", "inkling", "--model", model,
-                       "--url", url, "--model-id", "inkling-mini", "--prompt-tokens", str(args.tokens),
-                       "--seed", str(args.seed), "--effort", args.effort, "--max-tokens", str(args.output_tokens), "--follow-up"]
-                raw = subprocess.check_output([PY, ROOT / "bin/bench-memory.py", "--pid", str(pid), "--", *cmd],
-                                              cwd=ROOT, text=True)
-                run = json.loads(raw)
-                report["memory"] = {k: run[k] for k in ("idle_gb", "peak_gb", "end_gb", "samples", "worst_pressure")}
-                case = report["response"] = run["benchmark"]
+        with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as cleanup, tempfile.TemporaryFile(mode="w+") as log:
+            with server(args.step, args.prefix_mb, args.allocator_mb, log, args.port, args.storage) as (pid, url):
+                if args.service_memory:
+                    group_file = Path(folder) / "service.json"
+                    watcher = subprocess.Popen([PY, Path(__file__).with_name("service_memory.py"), "--pid", str(pid),
+                                                "--watch", "--out", group_file], stdout=subprocess.DEVNULL)
+                    cleanup.callback(finish_service_sample, watcher, group_file, report)
+                case, memory = measure(args, pid, url, model, args.output_tokens, True)
+                report.update(response=case, memory=memory)
+                if args.retry_output_tokens:
+                    retry, retry_memory = measure(args, pid, url, model, args.retry_output_tokens, False)
+                    report["retry"] = dict(output_tokens=args.retry_output_tokens, response=retry, memory=retry_memory)
             log.seek(0)
             rows = [json.loads(line[8:]) for line in log if line.startswith("Inkling {")]
+            if args.retry_output_tokens:
+                retry_stats = report["retry"]["runtime"] = rows.pop()
+                report["retry"]["passed"] = bool(retry["correct"] and retry_stats["prompt_tokens"] == args.tokens
+                        and retry_stats["prompt_cached_tokens"] > 0 and retry_memory["worst_pressure"]["level"] == 1)
             fresh, follow = report["runtime"] = rows[-2:]
             if fresh["prompt_tokens"] != args.tokens or follow["prompt_tokens"] != case["follow_up"]["usage"]["prompt_tokens"]:
                 raise RuntimeError("runtime timings do not match both client requests")
+            storage = report["storage"] = fresh["prefix_storage"]
+            if args.storage is not None and storage != args.storage:
+                raise RuntimeError("the running endpoint used a different cache storage setting")
+            stored = storage == "memory" or (follow["retained_file_bytes"] > 0 and follow["checkpoint_file_fallbacks"] == 0)
             rate = report["fresh_input_tok_s"] = args.tokens / fresh["prompt_s"]
             report["passed"] = bool(case["correct"] and case["follow_up"]["correct"] and rate >= 100
                                     and fresh["prompt_cached_tokens"] == 0 and follow["prompt_cached_tokens"] > 0
-                                    and run["worst_pressure"]["level"] == 1)
+                                    and stored and memory["worst_pressure"]["level"] == 1
+                                    and (not args.retry_output_tokens or report["retry"]["passed"]))
     except Exception as error:
         report["error"] = str(error)
     finally:

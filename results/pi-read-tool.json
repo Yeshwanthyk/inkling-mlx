@@ -1,0 +1,7 @@
+{
+  "exit_code": 0,
+  "read_tool_called": true,
+  "tool_returned_marker": true,
+  "answer_contains_marker": true,
+  "passed": true
+}

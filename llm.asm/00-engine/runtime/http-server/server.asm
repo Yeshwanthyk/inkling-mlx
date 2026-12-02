@@ -11,6 +11,8 @@ default rel
 %ifndef MAX_GEN
 %define MAX_GEN 2048
 %endif
+%define RAW_CAP (ABI_MAX_PIECE * MAX_GEN)
+%define WIRE_CAP (RAW_CAP * 6 + 8192)     ; maximum JSON escaping and response envelope
 %define EPOLLIN 1
 %define EPOLLOUT 4
 %define EPOLLERR 8
@@ -91,7 +93,6 @@ model: dq default_model
 model_len: dq 4
 
 section .bss
-zero_storage:
 listener: resd 1
 epfd: resd 1
 event: resb 12                         ; packed Linux epoll_event
@@ -100,8 +101,8 @@ alignb 8
 engine_path: resq 1
 is_mock: resd 1
 template_id: resd 1                    ; 0 ChatML, 1 Qwen3, 2 Llama3, 3 Inkling
-clients: resb Client_size*CLIENTS
-clients_end:
+clients: resq 1
+clients_end: resq 1
 active: resq 1
 ticket: resq 1
 now: resq 1
@@ -115,18 +116,24 @@ ready_line: resb 64
 section .text
 global _start
 _start:
-%ifdef RELEASE_ZERO_PAGES
-    ; Rosetta eagerly faults large ELF .bss segments. Interior pages still contain
-    ; only zeroes here. Let Linux supply them on first use as it does for native ELF.
-    lea rdi, [zero_storage + 4095]
-    and rdi, -4096
-    lea rsi, [zero_storage_end]
-    and rsi, -4096
-    sub rsi, rdi
-    mov edx, 4                         ; MADV_DONTNEED
-    mov eax, 28                        ; Linux x86-64 madvise
+    ; Reserve the complete client, raw token and worst-case JSON spans. Anonymous
+    ; Linux pages are backed on demand, including when the ELF runs through Rosetta.
+    xor edi, edi
+    mov esi, Client_size * CLIENTS + RAW_CAP + WIRE_CAP
+    mov edx, 3                         ; PROT_READ | PROT_WRITE
+    mov r10d, 0x22                     ; MAP_PRIVATE | MAP_ANONYMOUS
+    mov r8, -1
+    xor r9d, r9d
+    mov eax, 9                         ; Linux x86-64 mmap
     syscall
-%endif
+    test rax, rax
+    js fatal
+    mov [clients], rax
+    add rax, Client_size * CLIENTS
+    mov [clients_end], rax
+    mov [raw], rax
+    add rax, RAW_CAP
+    mov [wire], rax
     mov r12, [rsp]
     lea rax, [rsp+16+r12*8]
     mov [child_env], rax
@@ -508,12 +515,12 @@ accept_client:
     test eax, eax
     js .ret
     mov edi, eax
-    mov ebx, clients
+    mov rbx, [clients]
 .find:
     cmp dword [rbx+Client.state], 0
     je .found
     add rbx, Client_size
-    cmp rbx, clients_end
+    cmp rbx, [clients_end]
     jb .find
     mov eax, 3
     syscall
@@ -533,7 +540,7 @@ accept_client:
     jmp arm
 expire_clients:
     push rbx
-    mov ebx, clients
+    mov rbx, [clients]
 .loop:
     cmp dword [rbx+Client.state], 0
     je .next
@@ -558,7 +565,7 @@ expire_clients:
     call close_client
 .next:
     add rbx, Client_size
-    cmp rbx, clients_end
+    cmp rbx, [clients_end]
     jb .loop
     pop rbx
     ret
@@ -653,6 +660,3 @@ complete_http:
 %include "engine.inc"
 %include "mock.inc"
 section .note.GNU-stack noalloc noexec nowrite progbits
-
-section .bss
-zero_storage_end:

@@ -371,11 +371,11 @@ engine_read:
     jne .ret
     cmp dword [sse_started], 0
     je .bad_gateway
-    mov edi, wire
+    mov rdi, [wire]
     call open_chunk
     put 'data: {"error":{"message":"Inference backend failed","type":"server_error"}}',10,10,'data: [DONE]',10,10
     call last_chunk
-    mov esi, wire
+    mov rsi, [wire]
     mov eax, SEND_FINAL
     jmp queue_bytes
 .bad_gateway:

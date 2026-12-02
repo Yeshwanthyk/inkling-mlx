@@ -1,0 +1,214 @@
+{
+  "passed": true,
+  "effort": "high",
+  "seed": 41,
+  "tokens": 65536,
+  "step": 64,
+  "output_tokens": 2048,
+  "prefix_mb": 1024,
+  "allocator_mb": 128,
+  "global_kv": "q4",
+  "model": "inkling-5.4",
+  "commit": "041eed7b9305ed6ff1fe591658cc97d7056173bd",
+  "platform": {
+    "chip": "Apple M4 Pro",
+    "ram_bytes": 25769803776,
+    "macos": "26.6",
+    "power": "Now drawing from 'AC Power'",
+    "mlx": "0.32.5"
+  },
+  "source_sha256": {
+    "bin/serve": "32e08c72f05c5422efeb79f6f442a625f751a92de5cfd6cf8edead8c7dabbe50",
+    "llm.asm/00-engine/runtime/mlx/adapter.py": "5b79cd28a74596d07cc6240176680cba9a52131a57a08be150bc362d76c76d23",
+    "llm.asm/00-engine/runtime/mlx/inkling_cache.py": "f89f8a2eca9d1a3a5b1fe29fa38ae75ad1781abab694b6c6ea76e68ea580bd77",
+    "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long": "e0bebe32bf9b77ca8a47a45a2547acc5b0e1c3193559b5b721242231fff03bee"
+  },
+  "response": {
+    "family": "inkling",
+    "seed": 41,
+    "usage": {
+      "prompt_tokens": 65536,
+      "completion_tokens": 2048,
+      "total_tokens": 67584,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "reply": "202580, 751433, 369381",
+    "wall_s": 465.9733972910326,
+    "bytes": 282258,
+    "ttft_s": 462.0748666250147,
+    "events": 10,
+    "visible_tokens": 10,
+    "total_tokens_per_s": 4.395100690095582,
+    "visible_tokens_per_s": 19.970063411749894,
+    "decode_tokens_per_s": null,
+    "reasoning_effort": "high",
+    "correct": true,
+    "expected": [
+      "202580",
+      "751433",
+      "369381"
+    ],
+    "follow_up": {
+      "family": "inkling",
+      "seed": 41,
+      "usage": {
+        "prompt_tokens": 65574,
+        "completion_tokens": 160,
+        "total_tokens": 65734,
+        "prompt_tokens_details": {
+          "cached_tokens": 65472
+        }
+      },
+      "reply": "Sana Iqbal",
+      "wall_s": 8.93836983316578,
+      "bytes": 282438,
+      "ttft_s": 8.675888208206743,
+      "events": 4,
+      "visible_tokens": 4,
+      "total_tokens_per_s": 17.900355768041813,
+      "visible_tokens_per_s": 20.4219572850867,
+      "decode_tokens_per_s": null,
+      "question": "Who recorded the cycles in archive entry 99227? Reply with just the person's full name.",
+      "expected": "Sana Iqbal",
+      "correct": true
+    }
+  },
+  "memory": {
+    "idle_gb": 6.012,
+    "peak_gb": 8.259,
+    "end_gb": 6.058,
+    "samples": 2294,
+    "worst_pressure": {
+      "level": 1,
+      "name": "normal"
+    },
+    "pressure_samples": {
+      "normal": 2294
+    }
+  },
+  "retry": {
+    "output_tokens": 8192,
+    "response": {
+      "family": "inkling",
+      "seed": 41,
+      "usage": {
+        "prompt_tokens": 65536,
+        "completion_tokens": 8192,
+        "total_tokens": 73728,
+        "prompt_tokens_details": {
+          "cached_tokens": 65472
+        }
+      },
+      "reply": "202580, 751433, 369381",
+      "wall_s": 406.9643000420183,
+      "bytes": 282258,
+      "ttft_s": 402.98936183401383,
+      "events": 10,
+      "visible_tokens": 10,
+      "total_tokens_per_s": 20.129529787143962,
+      "visible_tokens_per_s": 19.647473419215963,
+      "decode_tokens_per_s": null,
+      "reasoning_effort": "high",
+      "correct": true,
+      "expected": [
+        "202580",
+        "751433",
+        "369381"
+      ]
+    },
+    "memory": {
+      "idle_gb": 6.058,
+      "peak_gb": 7.732,
+      "end_gb": 6.075,
+      "samples": 1973,
+      "worst_pressure": {
+        "level": 1,
+        "name": "normal"
+      },
+      "pressure_samples": {
+        "normal": 1973
+      }
+    },
+    "runtime": {
+      "mode": "serial",
+      "prompt_tokens": 65536,
+      "prompt_cached_tokens": 65472,
+      "tokens": 8191,
+      "generated_tokens": 8192,
+      "prompt_s": 0.6143,
+      "rounds_s": 406.2776,
+      "decode_tok_s": 20.16,
+      "median_step_ms": 49.6,
+      "temp": 0.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "thinking_capped": true,
+      "thinking_tokens": 8105,
+      "active_gb": 6.333,
+      "peak_gb": 7.183,
+      "retained_prefix_bytes": 817790720,
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 817548259,
+      "checkpoint_bytes_written": 817548259,
+      "checkpoint_file_fallbacks": 0,
+      "retained_prefixes": 1,
+      "peak_mlx_gb": 7.183
+    },
+    "passed": true
+  },
+  "runtime": [
+    {
+      "mode": "serial",
+      "prompt_tokens": 65536,
+      "prompt_cached_tokens": 0,
+      "tokens": 2047,
+      "generated_tokens": 2048,
+      "prompt_s": 365.3905,
+      "rounds_s": 100.5054,
+      "decode_tok_s": 20.37,
+      "median_step_ms": 49.09,
+      "temp": 0.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "thinking_capped": true,
+      "thinking_tokens": 1961,
+      "active_gb": 6.276,
+      "peak_gb": 7.776,
+      "retained_prefix_bytes": 817790720,
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 817548259,
+      "checkpoint_bytes_written": 817548259,
+      "checkpoint_file_fallbacks": 0,
+      "retained_prefixes": 1,
+      "peak_mlx_gb": 7.776
+    },
+    {
+      "mode": "serial",
+      "prompt_tokens": 65574,
+      "prompt_cached_tokens": 65472,
+      "tokens": 160,
+      "generated_tokens": 161,
+      "prompt_s": 1.0392,
+      "rounds_s": 7.8301,
+      "decode_tok_s": 20.43,
+      "median_step_ms": 48.64,
+      "temp": 0.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "thinking_capped": false,
+      "thinking_tokens": 150,
+      "active_gb": 6.261,
+      "peak_gb": 7.183,
+      "retained_prefix_bytes": 817790720,
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 817548259,
+      "checkpoint_bytes_written": 817548259,
+      "checkpoint_file_fallbacks": 0,
+      "retained_prefixes": 1,
+      "peak_mlx_gb": 7.183
+    }
+  ],
+  "fresh_input_tok_s": 179.35879558992366
+}

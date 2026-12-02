@@ -1,0 +1,18 @@
+[
+  {
+    "mib": 128,
+    "passed": false
+  },
+  {
+    "mib": 192,
+    "passed": false
+  },
+  {
+    "mib": 256,
+    "passed": false
+  },
+  {
+    "mib": 384,
+    "passed": true
+  }
+]

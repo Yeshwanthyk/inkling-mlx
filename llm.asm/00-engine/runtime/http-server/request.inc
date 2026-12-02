@@ -56,7 +56,7 @@ schedule_request:
     jne .ret
     cmp dword [engine_busy], 0
     jne .ret
-    mov edi, clients
+    mov rdi, [clients]
     mov rdx, -1
     xor ebx, ebx
 .find:
@@ -68,7 +68,7 @@ schedule_request:
     cmovb rdx, rcx
 .next:
     add rdi, Client_size
-    cmp rdi, clients_end
+    cmp rdi, [clients_end]
     jb .find
     test rbx, rbx
     jz .ret

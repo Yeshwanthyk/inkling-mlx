@@ -4,7 +4,7 @@ Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fat
 
 ## Run
 
-On the prepared Mac, run `bin/serve` from this checkout, then call `http://127.0.0.1:18080/v1/chat/completions` with model ID `inkling-mini`.
+On the prepared Mac, run `bin/serve` from this checkout if the service is stopped. A running instance serves `http://127.0.0.1:18080/v1/chat/completions` with model ID `inkling-mini`.
 
 ```sh
 bin/serve
@@ -13,7 +13,7 @@ bin/install-pi-model
 pi --no-tools --no-mcp --model inkling-local/inkling-mini --thinking high
 ```
 
-For Pi coding tools, select the native tool-calling server by starting `bin/serve --tools` on the same port instead. This mode uses LookAtMyQuant’s function-call grammar and OpenAI tool response parser. Select the same model in Pi. Use one serving mode at a time. The assembly endpoint accepts named reasoning levels, defaults to high and accepts up to 8,192 generated tokens with the long-context build. Pi advertises a 73,728-token total window so a 65,536-token input has room for the full output allowance. Pi’s own history compaction may run earlier. Pass `--thinking medium` in Pi for medium effort. The output budget includes private reasoning. The adapter reserves up to 64 tokens for a visible answer near exhaustion.
+For Pi coding tools, stop the assembly server with Ctrl-C in its terminal, then start `bin/serve --tools` on the same port. This mode uses LookAtMyQuant’s function-call grammar and OpenAI tool response parser. Select the same model in Pi. Run `pi --model inkling-local/inkling-mini --thinking high` to use its tools. A real Pi invocation used `read` to return an unpredictable value from a local file. [Tool-call proof](results/pi-read-tool.json). The assembly endpoint accepts named reasoning levels, defaults to high and accepts up to 8,192 generated tokens with the long-context build. Pi advertises a 73,728-token total window so a 65,536-token input has room for the full output allowance. Pi’s own history compaction may run earlier. Pass `--thinking medium` in Pi for medium effort. The output budget includes private reasoning. The adapter reserves up to 64 tokens for a visible answer near exhaustion.
 
 The launcher selects `models/inkling-5.4`. Set `INKLING_WEIGHTS="$PWD/models/inkling-2-mini"` to use the original flash-split quantization. The flash-split download is optional. Both artifacts hold the same 26.4B-parameter model architecture. Quantization affects answer quality as well as speed.
 

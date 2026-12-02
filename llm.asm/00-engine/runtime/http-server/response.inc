@@ -1,8 +1,7 @@
 section .bss
 alignb 8
-raw: resb ABI_MAX_PIECE * MAX_GEN
-; JSON escapes use at most 6 bytes per input byte; malformed UTF-8 uses 3.
-wire: resb ABI_MAX_PIECE * MAX_GEN * 6 + 8192
+raw: resq 1
+wire: resq 1
 raw_len: resq 1
 emitted: resq 1
 safe_end: resq 1
@@ -277,7 +276,7 @@ reason:
 start_response:
     cmp dword [streaming], 0
     je ask_token
-    mov edi, wire
+    mov rdi, [wire]
     put 'HTTP/1.1 200 OK',13,10,'Content-Type: text/event-stream',13,10,'Cache-Control: no-cache',13,10
     call connection_header
     cmp dword [rbx+Client.keep], 0
@@ -294,7 +293,7 @@ start_response:
     call close_event
 stream_next:
     call seal_chunk
-    mov esi, wire
+    mov rsi, [wire]
     mov eax, SEND_NEXT
     jmp queue_bytes
 
@@ -353,7 +352,8 @@ token_received:
     inc qword [completion_tokens]
     inc qword [generated]
     mov r14, [raw_len]
-    lea rdi, [raw+r14]
+    mov rdi, [raw]
+    add rdi, r14
     mov rsi, ipc_rx+ABI_HEADER
     mov ecx, [ipc_rx+4]
     add r14, rcx
@@ -371,7 +371,8 @@ token_received:
     mov rax, [stops+r13*8]
     mov rcx, [rax+J_LEN]
     mov rsi, [rax+J_DATA]
-    lea rdi, [raw+r12]
+    mov rdi, [raw]
+    add rdi, r12
     mov rdx, r14
     sub rdx, r12
     cmp rcx, rdx
@@ -402,7 +403,7 @@ token_received:
     mov [emitted], rax
     jmp ask_token
 .stream:
-    mov edi, wire
+    mov rdi, [wire]
     call open_chunk
     mov r15, rdi
     call content_event
@@ -426,12 +427,12 @@ content_event:
     put '{"index":0,"logprobs":null,"text":"'
 .bytes:
     mov rsi, [emitted]
-    add rsi, raw
+    add rsi, [raw]
     mov rdx, [safe_end]
-    add rdx, raw
+    add rdx, [raw]
     mov r10d, [finished]
     call escape_span
-    sub rsi, raw
+    sub rsi, [raw]
     cmp rsi, [emitted]
     je .empty
     mov [emitted], rsi
@@ -459,7 +460,7 @@ finish_response:
     call cancel_if_idle                ; EOS already released the engine
     mov rax, [raw_len]
     mov [safe_end], rax
-    mov edi, wire
+    mov rdi, [wire]
     cmp dword [streaming], 0
     jne .sse
     http_ok 'application/json'
@@ -471,7 +472,7 @@ finish_response:
 .text:
     put '{"index":0,"logprobs":null,"text":"'
 .body:
-    mov esi, raw
+    mov rsi, [raw]
     mov rdx, [raw_len]
     add rdx, rsi
     mov r10d, 1
@@ -514,6 +515,6 @@ finish_response:
     put 'data: [DONE]',10,10
     call last_chunk
 .send:
-    mov esi, wire
+    mov rsi, [wire]
     mov eax, SEND_FINAL
     jmp queue_bytes

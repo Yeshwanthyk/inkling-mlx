@@ -10,11 +10,11 @@ if [ "${1:-}" = "--tools" ]; then
     # Use the author's native OpenAI tool protocol with one resident MLX model.
     exec "$root/.venv/bin/python" -c '
 import mlx.core as mx, runpy, sys
-mx.set_cache_limit(128_000_000)
+mx.set_cache_limit(0)
 runpy.run_module("runtime_mlx.server", run_name="__main__")
 ' "$model" --model-id inkling-mini --port "$port" --host 127.0.0.1 \
         --context 73728 --max-batch 1 --prompt-cache 1 --reasoning-effort high --prefill-chunk 64 "$@"
 fi
 exec "$root/.venv/bin/python" "$root/llm.asm/00-engine/runtime/mlx/serve.py" \
     --model "$model" --model-id inkling-mini --port "$port" --prefill-step 64 \
-    --mlx-cache-mb 128 --inkling-prefix-cache --inkling-prefix-storage temporary-file "$@"
+    --mlx-cache-mb 0 --inkling-prefix-cache --inkling-prefix-storage temporary-file "$@"

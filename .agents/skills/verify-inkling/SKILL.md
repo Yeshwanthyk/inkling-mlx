@@ -10,7 +10,7 @@ description: Launch the local Inkling assembly API on Apple Silicon and verify l
 From the checkout root, prepare the pinned environment, model and Lima guest using the [project README](../../../README.md). Run one model on this Mac at a time. An interactive listener and a benchmark listener each load a full checkpoint. Use a fresh filename for each run.
 
 ```sh
-.venv/bin/python .agents/skills/verify-inkling/scripts/trial.py --tokens 16384 --seed 21 --effort high --step 128 --out .local/verify-16k-high.json
+.venv/bin/python .agents/skills/verify-inkling/scripts/trial.py --tokens 16384 --seed 21 --effort high --step 64 --service-memory --out .local/verify-16k-high.json
 ```
 
 The driver starts the real NASM HTTP server and native Metal peer on an available loopback port. It checks the advertised model and completes a warm-up chat before measuring the fresh document. For a manual session, run `bin/serve` in a terminal.
@@ -24,13 +24,26 @@ test -x llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long
 limactl list --format '{{.Name}} {{.Status}}' llm-asm-mlx
 ```
 
+After a weight download or a model change, run `.venv/bin/hf cache verify shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB --revision d470c9c15fdccf7380c401c7fd72e291d92c6b0d --local-dir models/inkling-5.4` before timing. This reads the weights and belongs outside the performance run.
+
 For a manual session, `curl -fsS http://127.0.0.1:18080/v1/models` must list `inkling-mini`. The trial driver performs that check against its own port. Readiness checks alone do not test generation.
 
 ## Drive
 
-Use the [feature recipes](features/README.md) to select long-context, cache or reasoning coverage. Screen one setting at 16K, then replay the same seed at 64K. Keep weights, effort, KV type and model output budget identical across each pair. Include a second seed or an interleaved repeat before publishing a small difference. Read the latest decision in [log.md](../../../log.md) before repeating a rejected setting.
+Use the [feature recipes](features/README.md) to select long-context, cache or reasoning coverage. Screen one setting at 16K, then replay the same seed at 64K. Keep weights, effort, KV type and model output budget identical across each pair. Include a second seed or an interleaved repeat before publishing a small difference. Use `python3 .agents/skills/verify-inkling/scripts/compare.py results/anchor*-high-16384-s21.json` to rank matching reports by measured peak and identify failed gates. It rejects mixed model, precision, effort, length, seed and output budgets. Read the latest decision in [log.md](../../../log.md) before repeating a rejected setting.
+
+To sweep several chunk sizes on one GPU, run:
+
+```sh
+.venv/bin/python .agents/skills/verify-inkling/scripts/sweep.py \
+  --tokens 16384 --effort high --seed 21 --steps 256 128 64 32 --dir .local/sweep-16k
+```
+
+The command starts one server at a time, retains successful and failed measurements, and ranks matching runs. Repeating the same command resumes completed profiles. Use a fresh directory after changing weights or code. Promote the best passing setting to 65,536 tokens, then exercise a second seed and the other effort.
 
 ## Evidence
+
+For the 64K release check, use `--tokens 65536 --step 64 --allocator-mb 0 --storage temporary-file --service-memory`. Add `--retry-output-tokens 8192` to exercise Pi’s full output allowance on the same document after its follow-up. The service sampler includes the VM, Lima, and SSH, and records their simultaneous peak with the model.
 
 The standalone JSON includes the arguments, source hashes, prompt and cache token counts, final answers, prompt seconds, generated-token throughput, first-visible latency and sampled process footprint. A passing long run requires both correct answers, zero fresh cached tokens, a real follow-up hit, normal system memory pressure and at least 100 fresh input tokens/s. Inspect medium and high reasoning separately. Score general answers as well as passkeys. Keep the lower peak only when matched answers and speed survive. A handful of prompts cannot establish equivalence to the original full-precision checkpoint.
 
