@@ -1,0 +1,7 @@
+--- a/runtime_mlx/inkling/generate.py
++++ b/runtime_mlx/inkling/generate.py
+@@ -154,3 +154,3 @@
+         mx.eval(*pending)
+-        del pending
++        del pending, out, taps
+         start = end
