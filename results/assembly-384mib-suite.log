@@ -1,0 +1,11 @@
+asm-llm-server 0 25 sequential + 96 mixed concurrent completions (16 clients); fds 10->10; CPU mock median headers 0.231 ms, first content 0.259 ms, 24158 byte tokens/s
+PASS: HTTP, templates, JSON, SSE, IPC, concurrency, abort recovery; all servers and children reaped.
+ 
+asm-llm-server-long 1  Traceback (most recent call last):
+  File "/tmp/inkling-suite.XXhChlnc/test_server.py", line 390, in <module>
+    check_elf()
+  File "/tmp/inkling-suite.XXhChlnc/test_server.py", line 146, in check_elf
+    assert subprocess.run([BINARY, *args], stderr=subprocess.DEVNULL).returncode == 1
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+

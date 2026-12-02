@@ -20,6 +20,9 @@ from urllib.request import Request, urlopen
 
 BINARY = Path(sys.argv[1]).resolve()
 HERE = Path(__file__).resolve().parent
+LONG = BINARY.name.endswith("-long")
+MAX_BODY = 2 * 1024**2 if LONG else 65536
+MAX_GENERATION = 8192 if LONG else 2048
 TEXT = "/v1/completions"
 CHAT = "/v1/chat/completions"
 
@@ -261,7 +264,7 @@ def check_protocol(s):
         (b"GET /missing" + host + b"\r\n", 404),
         (b"GET /v1/completions" + host + b"\r\n", 405),
         (post + b"\r\n", 411),
-        (post + b"Content-Length: 999999\r\n\r\n", 413),
+        (post + f"Content-Length: {MAX_BODY + 1}\r\n\r\n".encode(), 413),
         (post + b"Content-Length: 1\r\nContent-Length: 1\r\n\r\nx", 400),
         (post + b"Transfer-Encoding: chunked\r\nContent-Length: 2\r\n\r\n{}", 400),
         (post + b"Transfer-Encoding: chunked\r\n\r\nZ\r\n", 400),
@@ -274,7 +277,7 @@ def check_protocol(s):
                  b'{"prompt":"\\ud800"}', b'{"prompt":"\\udc00"}', b'{"prompt":"x",}',
                  b'{"prompt":"x", "a": [01]}', b'{"prompt":"x", "a": true}x',
                  b'{"prompt":"x","temperature":3}', b'{"prompt":"x","temperature":-0.1}',
-                 b'{"prompt":"x","temperature":1e}', b'{"prompt":"x","max_tokens":2049}',
+                 b'{"prompt":"x","temperature":1e}', json.dumps({"prompt": "x", "max_tokens": MAX_GENERATION + 1}).encode(),
                  b'{"prompt":"x","stop":[""]}', b'{"prompt":"x","stream":"true"}',
                  b'{"prompt":"x","a":' + b"[" * 30 + b"0" + b"]" * 30 + b"}"]:
         try:

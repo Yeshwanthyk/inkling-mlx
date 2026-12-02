@@ -91,6 +91,7 @@ model: dq default_model
 model_len: dq 4
 
 section .bss
+zero_storage:
 listener: resd 1
 epfd: resd 1
 event: resb 12                         ; packed Linux epoll_event
@@ -114,6 +115,18 @@ ready_line: resb 64
 section .text
 global _start
 _start:
+%ifdef RELEASE_ZERO_PAGES
+    ; Rosetta eagerly faults large ELF .bss segments. Interior pages still contain
+    ; only zeroes here. Let Linux supply them on first use as it does for native ELF.
+    lea rdi, [zero_storage + 4095]
+    and rdi, -4096
+    lea rsi, [zero_storage_end]
+    and rsi, -4096
+    sub rsi, rdi
+    mov edx, 4                         ; MADV_DONTNEED
+    mov eax, 28                        ; Linux x86-64 madvise
+    syscall
+%endif
     mov r12, [rsp]
     lea rax, [rsp+16+r12*8]
     mov [child_env], rax
@@ -640,3 +653,6 @@ complete_http:
 %include "engine.inc"
 %include "mock.inc"
 section .note.GNU-stack noalloc noexec nowrite progbits
+
+section .bss
+zero_storage_end:

@@ -1,0 +1,16 @@
+[
+  {
+    "mode": "control",
+    "Rss": 345899008,
+    "Pss_Anon": 172756992,
+    "Private_Dirty": 53248,
+    "AnonHugePages": 335544320
+  },
+  {
+    "mode": "lazy",
+    "Rss": 6852608,
+    "Pss_Anon": 4280320,
+    "Private_Dirty": 2154496,
+    "AnonHugePages": 2097152
+  }
+]
