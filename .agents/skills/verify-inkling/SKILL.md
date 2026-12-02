@@ -39,7 +39,7 @@ To sweep several chunk sizes on one GPU, run:
   --tokens 16384 --effort high --seed 21 --steps 256 128 64 32 --dir .local/sweep-16k
 ```
 
-The command starts one server at a time, retains successful and failed measurements, and ranks matching runs. Repeating the same command resumes completed profiles. Use a fresh directory after changing weights or code. Promote the best passing setting to 65,536 tokens, then exercise a second seed and the other effort.
+The command starts one server at a time, retains successful and failed measurements, and ranks matching runs. Repeating the same command resumes completed profiles. Use a fresh directory after changing weights or serving code. An incomplete report or a launch error remains available for diagnosis. The TSV goes to stdout and trial progress goes to stderr. Promote the best passing setting to 65,536 tokens, then exercise a second seed and the other effort.
 
 ## Evidence
 
@@ -53,4 +53,4 @@ The driver stops and waits for its own server PID in a finally block. Its tempor
 
 ## Features
 
-[Long context and footprint, cache edits, and reasoning](features/README.md).
+[Assembly HTTP, long context and footprint, cache edits, and reasoning](features/README.md).

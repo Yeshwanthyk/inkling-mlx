@@ -1,0 +1,2 @@
+file	pass	step	allocator_MB	peak_process_GB	end_process_GB	fresh_input_tok_s	first_visible_s	followup_s
+4096-high-s11-step64-a0-p1024-o2048-memory.json	True	64	0	7.28	6.14	227.01	29.05	3.71

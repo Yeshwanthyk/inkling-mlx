@@ -9,7 +9,13 @@ args = ap.parse_args()
 rows = [(file, json.loads(file.read_text())) for file in args.reports]
 keys = ("tokens", "seed", "effort", "model", "global_kv")
 reference = None
+manifest = None
 for path, run in rows:
+    recorded_manifest = run.get("model_manifest_sha256")
+    if recorded_manifest:
+        if manifest is not None and manifest != recorded_manifest:
+            ap.error(f"{path.name} has a different weight manifest")
+        manifest = recorded_manifest
     signature = tuple(run[k] for k in keys) + (run.get("output_tokens", 2048),)
     if reference is None:
         reference = signature

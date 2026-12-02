@@ -42,16 +42,19 @@ def main():
                    "--seed", str(args.seed), "--effort", args.effort, "--step", str(step),
                    "--allocator-mb", str(args.allocator_mb), "--prefix-mb", str(args.prefix_mb), "--storage", args.storage,
                    "--output-tokens", str(args.output_tokens), "--out", str(path)]
-            status = subprocess.run(cmd, cwd=ROOT).returncode
+            status = subprocess.run(cmd, cwd=ROOT, stdout=sys.stderr).returncode
             if not path.exists():
                 return status or 1
-        result = json.loads(path.read_text())
+        try:
+            result = json.loads(path.read_text())
+        except json.JSONDecodeError as error:
+            ap.error(f"{path} contains an incomplete report ({error.msg}); keep it and use a fresh directory")
+        if "error" in result:
+            sys.exit(f"{path}: {result['error']}. Keep the failed report and use a fresh directory to retry.")
         if any(result.get(k) != v for k, v in dict(identity, step=step).items()):
             ap.error(f"{path} holds a different profile; use a fresh directory")
         if result.get("model") != model.name or any(result.get(k) != v for k, v in profile.items()):
             ap.error(f"{path} used different source or weights; choose a fresh sweep directory")
-        if "error" in result:
-            sys.exit(f"{path}: {result['error']}. Keep the failed report and use a fresh directory to retry.")
         paths.append(path)
         passed |= result["passed"]
     subprocess.run([sys.executable, str(HERE / "compare.py"), *paths], cwd=ROOT, check=True)

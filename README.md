@@ -2,6 +2,8 @@
 
 Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fateev’s `llm.asm/00-engine` handles HTTP, templates, streaming, cancellation and token accounting. LookAtMyQuant runs the model on the Mac GPU over Metal. A small Linux VM runs the x86-64 HTTP executable through Rosetta. The checkpoint stays on macOS.
 
+The tested configuration is pinned at [m4-pro-64k-ram-v1](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-64k-ram-v1). The prepared Mac runs the assembly service in the `inkling-local` tmux session. Attach with `tmux attach -t inkling-local` to see or stop it.
+
 ## Run
 
 On the prepared Mac, run `bin/serve` from this checkout if the service is stopped. A running instance serves `http://127.0.0.1:18080/v1/chat/completions` with model ID `inkling-mini`.
@@ -16,6 +18,20 @@ pi --no-tools --no-mcp --model inkling-local/inkling-mini --thinking high
 For Pi coding tools, stop the assembly server with Ctrl-C in its terminal, then start `bin/serve --tools` on the same port. This mode uses LookAtMyQuant’s function-call grammar and OpenAI tool response parser. Select the same model in Pi. Run `pi --model inkling-local/inkling-mini --thinking high` to use its tools. A real Pi invocation used `read` to return an unpredictable value from a local file. [Tool-call proof](results/pi-read-tool.json). The assembly endpoint accepts named reasoning levels, defaults to high and accepts up to 8,192 generated tokens with the long-context build. Pi advertises a 73,728-token total window so a 65,536-token input has room for the full output allowance. Pi’s own history compaction may run earlier. Pass `--thinking medium` in Pi for medium effort. The output budget includes private reasoning. The adapter reserves up to 64 tokens for a visible answer near exhaustion.
 
 The launcher selects `models/inkling-5.4`. Set `INKLING_WEIGHTS="$PWD/models/inkling-2-mini"` to use the original flash-split quantization. The flash-split download is optional. Both artifacts hold the same 26.4B-parameter model architecture. Quantization affects answer quality as well as speed.
+
+## M4 Pro performance
+
+These batch-one runs used the 24 GiB M4 Pro, 64-token prefill chunks, an MLX allocator cache of zero, the 384 MiB assembly guest and one exact file-backed checkpoint. Each document starts with zero cached tokens. The follow-up asks a different question about the same document. The output allowance for the table is 2,048 tokens.
+
+| Fresh input / effort | Input tok/s | Generated tok/s | First visible | Follow-up visible | Peak model process | Peak whole service |
+|---|---:|---:|---:|---:|---:|---:|
+| [16K / high](results/direct-control-high-16384-s21.json) | 209.0 | 24.5 | 95.3 s | 4.8 s | 7.41 GB | 7.93 GB |
+| [64K / medium](results/pinned-medium-65536-s31.json) | 175.8 | 20.5 | 385.9 s | 6.0 s | 8.22 GB | 8.67 GB |
+| [64K / high](results/pinned-high-65536-s41.json) | 176.1 | 20.5 | 468.4 s | 8.6 s | 8.24 GB | 8.64 GB |
+
+At 64K, both efforts reused 65,472 tokens and answered both questions correctly. One private 0.818 GB scratch file retained the prefix with its original tensor bytes. The model process settled to 5.933 GB at high and 5.928 GB at medium after the 64K follow-ups. The complete running service measured 6.52 GB after the short verification chats. With local weights installed and the guest running, a fresh server process returned the first short arithmetic answer in 6.05 s. First-visible latency on a fresh 64K document also includes several minutes reading the document and generating its reasoning. [Idle footprint](results/service-idle.json), [startup](results/service-readiness.jsonl).
+
+Both efforts passed five general answer checks and six cache scenarios passed. The measurements cover one long document per effort and two distinct seeds. Scores establish behavior on these cases. The checkpoint author measured 76.8% strict HumanEval on this quantization versus 89.6% on the source weights. [Medium](results/quality-qualified-medium.json), [high](results/quality-qualified-high.json), [cache edits](results/cache-qualified.jsonl), [model-card evaluation](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB/blob/d470c9c15fdccf7380c401c7fd72e291d92c6b0d/README.md).
 
 ## Reproduce
 
@@ -33,7 +49,7 @@ Use an arm64 Python 3.12 environment, Lima, NASM and an ELF linker. Install the 
 .venv/bin/python llm.asm/00-engine/tests/test_inkling_cache.py
 ```
 
-With the historical 16-token reasoning cap, two fresh 16K trials took 49.42 and 56.91 seconds to first visible text, down from 357.87 and 364.56 seconds. At 64K the first measured profile processed 237 input tok/s, took 278.10 s to visible text and used 8.935 GB peak MLX memory. Its 3.10 s follow-up reused 65,280 tokens. The RAM experiments target at least 100 fresh input tok/s and preserve the working checkpoint’s precision. Use the [project verifier](.agents/skills/verify-inkling/SKILL.md) for medium/high comparisons. Warm follow-ups have their own measurements. See [log.md](log.md) for the experiment history and [results](results/) for the recorded outputs.
+Use the [project verifier](.agents/skills/verify-inkling/SKILL.md) to reproduce a fresh document, a distinct follow-up and an 8,192-token-budget replay. The [experiment log](log.md) and [raw measurements](results/) include the original 358-second flash-split baseline and the rejected 16-token reasoning cap.
 
 ## References and pins
 

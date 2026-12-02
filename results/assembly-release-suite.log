@@ -1,0 +1,6 @@
+asm-llm-server
+25 sequential + 96 mixed concurrent completions (16 clients); fds 10->10; CPU mock median headers 0.164 ms, first content 0.186 ms, 27834 byte tokens/s
+PASS: HTTP, templates, JSON, SSE, IPC, concurrency, abort recovery; all servers and children reaped.
+asm-llm-server-long
+25 sequential + 96 mixed concurrent completions (16 clients); fds 10->10; CPU mock median headers 0.172 ms, first content 0.193 ms, 29569 byte tokens/s
+PASS: HTTP, templates, JSON, SSE, IPC, concurrency, abort recovery; all servers and children reaped.
