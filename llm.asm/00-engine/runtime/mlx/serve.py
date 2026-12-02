@@ -33,7 +33,12 @@ def main():
                         help="Store long Inkling checkpoints in RAM or in a private temporary file")
     parser.add_argument("--max-thinking-tokens", type=int, help="Inkling reasoning budget before the final answer")
     parser.add_argument("--mlx-cache-mb", type=int, help="Limit MLX reusable allocation buffers (decimal MB)")
+    parser.add_argument("--mlx-memory-mb", type=int, help="MLX scheduling guideline in decimal MB")
     args = parser.parse_args()
+    if args.mlx_memory_mb is not None:
+        if args.mlx_memory_mb <= 0:
+            parser.error("MLX memory guideline must be positive")
+        mx.set_memory_limit(args.mlx_memory_mb * 1_000_000)
     if args.mlx_cache_mb is not None:
         if args.mlx_cache_mb < 0:
             parser.error("MLX buffer cache budget must be nonnegative")

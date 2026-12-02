@@ -44,3 +44,5 @@ PYTHONPATH="$variant" .venv/bin/python .agents/skills/verify-inkling/scripts/tri
 ```
 
 The trial and sweep record the installed model, prefill, batch and kernel source hashes, in addition to the model manifest and assembly adapter. Use a new output directory when any of these change.
+
+Use `trial.py --memory-mb 6200` or `sweep.py --memory-mb 6200` to test the public MLX scheduler guideline on the assembly path. Its launcher equivalent is `bin/serve --mlx-memory-mb 6200`. Omitting the option uses MLX's device default. The guideline controls when MLX waits for outstanding work. The process and VM have their own measured footprints, and one request can exceed the scheduler guideline. Keep the reusable allocator setting, output budget and weights fixed for a paired measurement.

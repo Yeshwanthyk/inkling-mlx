@@ -77,3 +77,5 @@ LAMQ_SPLIT_CACHE_MB=256 .venv/bin/python llm.asm/00-engine/tests/bench_mlx.py \
 ```
 
 The benchmark counts generated thinking tokens for decode throughput. It scores the final visible answer through the runtime's output parser and reports time to first visible content separately. Split-store counters measure bytes submitted to reads and can include filesystem-cache hits. The Mac measurements used [LookAtMyQuant at 2021877](https://github.com/ShinMegamiBoson/lookatmyquant/tree/2021877957890c2e7059b8a524a8b3b3d74d0821) and [the pinned Inkling weights](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB/tree/5e4fec653bd6de51ff10bb5e1e11b4bdbe09fb45).
+
+On the assembly path, `--mlx-memory-mb N` supplies a positive decimal-MB guideline to `mx.set_memory_limit`. The scheduler can wait for outstanding GPU work when allocations exceed that level. Leave it unset for the MLX device default. Use the [project verifier](../../../../.agents/skills/verify-inkling/SKILL.md) to measure peak physical footprint and speed on the desired context length. [MLX scheduler](https://github.com/ml-explore/mlx/blob/v0.32.5/mlx/scheduler.cpp).

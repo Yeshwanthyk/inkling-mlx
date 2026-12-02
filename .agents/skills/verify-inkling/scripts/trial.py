@@ -48,7 +48,7 @@ def warmup(url):
 
 
 @contextlib.contextmanager
-def server(step, prefix_mb, allocator_mb, log, port, storage):
+def server(step, prefix_mb, allocator_mb, log, port, storage, memory_mb=None):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", port))
@@ -57,6 +57,8 @@ def server(step, prefix_mb, allocator_mb, log, port, storage):
     env = dict(os.environ, INKLING_PORT=str(port), LAMQ_GLOBAL_KV="q4")
     cmd = [ROOT / "bin/serve", "--prefill-step", str(step), "--inkling-prefix-cache-mb", str(prefix_mb),
            "--mlx-cache-mb", str(allocator_mb)]
+    if memory_mb is not None:
+        cmd.extend(["--mlx-memory-mb", str(memory_mb)])
     if storage is not None:
         cmd.extend(["--inkling-prefix-storage", storage])
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -118,6 +120,7 @@ def main():
     ap.add_argument("--effort", choices=("medium", "high"), default="high")
     ap.add_argument("--storage", choices=("memory", "temporary-file"), help="default follows bin/serve")
     ap.add_argument("--prefix-mb", type=int, default=1024)
+    ap.add_argument("--memory-mb", type=int, help="set the optional MLX scheduling guideline in decimal MB")
     ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -125,10 +128,14 @@ def main():
         ap.error("choose a fresh output filename")
     if args.step <= 0 or args.prefix_mb <= 0 or args.allocator_mb < 0:
         ap.error("invalid chunk size or memory budget")
+    if args.memory_mb is not None and args.memory_mb <= 0:
+        ap.error("--memory-mb must be positive")
     model = Path(os.environ.get("INKLING_WEIGHTS", ROOT / "models/inkling-5.4")).resolve()
     report = dict(passed=False, effort=args.effort, seed=args.seed, tokens=args.tokens, step=args.step,
                   output_tokens=args.output_tokens, prefix_mb=args.prefix_mb, allocator_mb=args.allocator_mb, global_kv="q4", model=model.name,
                   commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,text=True).strip())
+    if args.memory_mb is not None:
+        report["memory_mb"] = args.memory_mb
     report["platform"] = {
         "chip": subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip(),
         "ram_bytes": int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True)),
@@ -140,7 +147,7 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as cleanup, tempfile.TemporaryFile(mode="w+") as log:
-            with server(args.step, args.prefix_mb, args.allocator_mb, log, args.port, args.storage) as (pid, url):
+            with server(args.step, args.prefix_mb, args.allocator_mb, log, args.port, args.storage, args.memory_mb) as (pid, url):
                 if args.service_memory:
                     group_file = Path(folder) / "service.json"
                     watcher = subprocess.Popen([PY, Path(__file__).with_name("service_memory.py"), "--pid", str(pid),

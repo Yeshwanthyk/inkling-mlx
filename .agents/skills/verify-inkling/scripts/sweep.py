@@ -19,6 +19,7 @@ def main():
     ap.add_argument("--tokens", type=int, choices=(4096, 16384, 32768, 65536, 98304), required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), required=True)
+    ap.add_argument("--memory-mb", type=int, help="set the optional MLX scheduling guideline in decimal MB")
     ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--storage", choices=("memory", "temporary-file"), default="temporary-file")
     ap.add_argument("--prefix-mb", type=int, default=1024)
@@ -27,6 +28,8 @@ def main():
     args = ap.parse_args()
     if min(args.steps) <= 0 or args.allocator_mb < 0 or args.prefix_mb <= 0 or not 1 <= args.output_tokens <= 8192:
         ap.error("invalid chunk, allocator, prefix or output budget")
+    if args.memory_mb is not None and args.memory_mb <= 0:
+        ap.error("--memory-mb must be positive")
     folder = args.dir.resolve()
     folder.mkdir(parents=True, exist_ok=True)
     model = Path(os.environ.get("INKLING_WEIGHTS", ROOT / "models/inkling-5.4")).resolve()
@@ -34,14 +37,17 @@ def main():
     paths = []
     passed = False
     identity = dict(tokens=args.tokens, seed=args.seed, effort=args.effort, output_tokens=args.output_tokens,
-                    allocator_mb=args.allocator_mb, prefix_mb=args.prefix_mb, storage=args.storage)
+                    allocator_mb=args.allocator_mb, memory_mb=args.memory_mb, prefix_mb=args.prefix_mb, storage=args.storage)
+    memory_suffix = "" if args.memory_mb is None else f"-m{args.memory_mb}"
     for step in dict.fromkeys(args.steps):
-        path = folder / f"{args.tokens}-{args.effort}-s{args.seed}-step{step}-a{args.allocator_mb}-p{args.prefix_mb}-o{args.output_tokens}-{args.storage}.json"
+        path = folder / f"{args.tokens}-{args.effort}-s{args.seed}-step{step}-a{args.allocator_mb}-p{args.prefix_mb}-o{args.output_tokens}-{args.storage}{memory_suffix}.json"
         if not path.exists():
             cmd = [sys.executable, str(HERE / "trial.py"), "--tokens", str(args.tokens),
                    "--seed", str(args.seed), "--effort", args.effort, "--step", str(step),
                    "--allocator-mb", str(args.allocator_mb), "--prefix-mb", str(args.prefix_mb), "--storage", args.storage,
                    "--output-tokens", str(args.output_tokens), "--out", str(path)]
+            if args.memory_mb is not None:
+                cmd.extend(["--memory-mb", str(args.memory_mb)])
             status = subprocess.run(cmd, cwd=ROOT, stdout=sys.stderr).returncode
             if not path.exists():
                 return status or 1
