@@ -1,0 +1,30 @@
+{
+  "release": "m4-pro-128k-pi-v3.2",
+  "commit": "680564a8022761076de5c0de42e7a31e273fec36",
+  "anonymous_https_clone": true,
+  "public_repository": true,
+  "profiles_tested": [
+    "coding",
+    "long-document setup"
+  ],
+  "inference": "fresh Pi client against the existing native tool server on 18080",
+  "gpu_two_document_64k": "deferred",
+  "fresh_clone": true,
+  "pinned_environment": true,
+  "runtime_prepared": true,
+  "fresh_config_windows": [
+    73728,
+    180224
+  ],
+  "outside_checkout": true,
+  "offline_flag": false,
+  "weights": "existing verified host files",
+  "guest": "existing Alpine Rosetta guest",
+  "linked_elf_sha256": "e669214c080fccee5887993bc5d745a047bd1435a52e1239048a98211a9306ee",
+  "answer": "91",
+  "verified_weight_files": 63,
+  "model_revision": "d470c9c15fdccf7380c401c7fd72e291d92c6b0d",
+  "upstream_model_access": "public ungated",
+  "assembly_tests": "25 sequential and 96 mixed concurrent requests using the guest mock backend",
+  "separate_physical_host_tested": false
+}

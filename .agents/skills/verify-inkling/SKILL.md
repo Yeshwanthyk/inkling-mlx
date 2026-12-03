@@ -15,7 +15,7 @@ From the checkout root, prepare the pinned environment, model and Lima guest usi
 
 To measure the qualified low-RAM profile, prefix the driver command with `PYTHONPATH="$PWD/.local/qualified-runtime"`. It records the active source hashes. Run `bin/serve --low-ram` for a manual session on the same profile.
 
-The driver starts the real NASM HTTP server and native Metal peer on an available loopback port. It checks the advertised model and completes a warm-up chat before measuring the fresh document. For a manual session, run `bin/serve` in a terminal.
+The driver starts the real NASM HTTP server and native Metal peer on an available loopback port. It checks the advertised model and completes a warm-up chat before measuring the fresh document. For a manual session, run `bin/serve` in a terminal. A valid `serve.py` invocation starts a foreground server. Use `serve.py --help` to inspect flags and the isolated trial driver to test startup during a dedicated GPU window.
 
 ## Doctor
 
