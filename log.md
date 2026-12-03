@@ -184,3 +184,10 @@ We then changed the lifetime of GPU work during prefill. Dropping the preceding 
 At 64K high on the second document, direct checkpoint writes reduced the peak again, from 8.050 to 7.872 GB. Fresh input ran at 169.5 tok/s, with 1,961 and 150 reasoning tokens and 65,472 tokens reused. We adopted direct file writes in the assembly adapter. The running serial decoder finishes saving before it advances. Each restored branch gets independent offsets and L18 state. The RAM fallback still clones if the temporary file fails. The cache regression checks both a pre-existing branch and a new restore after live tensor and metadata edits. [High direct](results/r3-direct-high-65536-s41.json), [high control](results/r2-both-high-65536-s41.json), [cache tests](llm.asm/00-engine/tests/test_inkling_cache_state.py).
 
 At 64K medium with the original checkpoint writer, the layer scheduling change alone kept the same 7.075 GB MLX peak, while throughput fell to 152.9 tok/s. Since removing the checkpoint clone had separately lowered that peak, we screened the combination. [Scheduling alone at 64K](results/r3-pace-medium-65536-s31.json).
+
+The combined profile passed both 64K documents. Measured against the original 384 MiB guest profile, the whole-service reduction was 12.8% at medium and 13.0% at high. Each row below is one fresh document and a different question about that document.
+
+| Reasoning | Whole service GB, original → combined | Fresh input tok/s | Generated tok/s | Fresh visible s | Follow-up visible s | Reused tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| [medium](results/r3-direct-pace-medium-65536-s31.json) | 8.671 → 7.564 | 153.1 | 20.59 | 441.19 | 6.18 | 65,472 |
+| [high](results/r3-direct-pace-high-65536-s41.json) | 8.642 → 7.521 | 153.0 | 20.45 | 524.73 | 8.85 | 65,472 |
