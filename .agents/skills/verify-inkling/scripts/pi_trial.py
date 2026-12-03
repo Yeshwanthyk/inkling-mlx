@@ -18,11 +18,14 @@ def main():
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--malloc-space-efficient", type=int, choices=(0, 1), help="macOS libmalloc policy for the server process")
     ap.add_argument("--window", type=int, required=True, help="Pi's character-based context estimate window")
+    ap.add_argument("--idle-seconds", type=int, help="release idle weights and verify a reload before both subsequent Pi turns")
     ap.add_argument("--prefix-mb", type=int, help="decimal MB available for exact checkpoint retention")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     if args.out.exists():
         ap.error("choose a fresh output filename")
+    if args.idle_seconds is not None and args.idle_seconds < 3:
+        ap.error("allow at least three seconds to sample the loaded process after Pi exits")
     if args.window < args.tokens + 8192 or (args.prefix_mb is not None and args.prefix_mb <= 0):
         ap.error("allow room for a full reply and a positive cache budget")
     weights = (ROOT / "models/inkling-5.4").resolve()
@@ -31,13 +34,15 @@ def main():
     budget = prefix_budget_mb(args.tokens, args.prefix_mb)
     report = dict(passed=False, tokens=args.tokens, seed=args.seed, effort=args.effort,
                   window=args.window, prefix_mb=budget, step=64, allocator_mb=0, global_kv="q4", **profile_identity(weights, args.malloc_space_efficient))
+    if args.idle_seconds is not None:
+        report["idle_seconds"] = args.idle_seconds
     scripts = Path(__file__).resolve().parent
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory(prefix="inkling-pi-trial-") as tmp, ExitStack() as cleanup:
             folder = Path(tmp)
             log_path = folder / "server.log"
-            with log_path.open("w") as log, server(64, budget, 0, log, 0, "temporary-file", malloc_space_efficient=args.malloc_space_efficient) as (pid, url):
+            with log_path.open("w") as log, server(64, budget, 0, log, 0, "temporary-file", malloc_space_efficient=args.malloc_space_efficient, idle_seconds=args.idle_seconds) as (pid, url):
                 # The sampler finishes as soon as the owned model process closes.
                 memory_path = folder / "service.json"
                 watcher = subprocess.Popen([PY, scripts / "service_memory.py", "--watch", "--pid", str(pid),
@@ -47,6 +52,8 @@ def main():
                 command = [PY, scripts / "pi_context.py", "--tokens", str(args.tokens), "--effort", args.effort,
                            "--seed", str(args.seed), "--agent-dir", folder, "--server-log", log_path,
                            "--out", folder / "conversation.json"]
+                if args.idle_seconds is not None:
+                    command.extend(["--idle-server-pid", str(pid), "--idle-wait", str(args.idle_seconds + 30)])
                 proc = subprocess.run([PY, ROOT / "bin/bench-memory.py", "--pid", str(pid), "--", *command],
                                       cwd=ROOT, text=True, stdout=subprocess.PIPE)
                 samples = json.loads(proc.stdout)

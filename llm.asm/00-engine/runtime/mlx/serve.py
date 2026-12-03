@@ -31,6 +31,8 @@ def main():
                         help="Budget for reusable Inkling snapshots in decimal MB")
     parser.add_argument("--inkling-prefix-storage", choices=("memory", "temporary-file"), default="memory",
                         help="Store long Inkling checkpoints in RAM or in a private temporary file")
+    parser.add_argument("--inkling-idle-seconds", type=int, dest="inkling_idle_seconds",
+                        help="Free Inkling weights after this many quiet seconds and reload on the next request")
     parser.add_argument("--max-thinking-tokens", type=int, help="Inkling reasoning budget before the final answer")
     parser.add_argument("--mlx-cache-mb", type=int, help="Limit MLX reusable allocation buffers (decimal MB)")
     parser.add_argument("--mlx-memory-mb", type=int, help="MLX scheduling guideline in decimal MB")
@@ -48,6 +50,10 @@ def main():
         parser.error("--kv-bits and --prefix-cache-mb apply to Qwen models")
     if family != "inkling" and (args.inkling_prefix_cache_mb or args.max_thinking_tokens is not None or args.inkling_prefix_storage != "memory"):
         parser.error("--inkling-prefix-cache and --max-thinking-tokens require an Inkling model")
+    if args.inkling_idle_seconds is not None and args.inkling_idle_seconds < 0:
+        parser.error("idle unload seconds must be nonnegative")
+    if family != "inkling" and args.inkling_idle_seconds is not None:
+        parser.error("--inkling-idle-seconds requires an Inkling model")
     if args.max_thinking_tokens is not None and args.max_thinking_tokens < 0:
         parser.error("thinking budget must be nonnegative")
     if not (0 <= args.port <= 65535 and args.prefill_step > 0 and args.prefix_cache_mb >= 0 and args.inkling_prefix_cache_mb >= 0):
@@ -94,7 +100,8 @@ def main():
             try:
                 with host_sock.makefile("rb") as source, host_sock.makefile("wb") as sink:
                     serve(source, sink, args.model, args.prefill_step, args.kv_bits, args.prefix_cache_mb,
-                          args.inkling_prefix_cache_mb, args.max_thinking_tokens, args.inkling_prefix_storage)
+                          args.inkling_prefix_cache_mb, args.max_thinking_tokens, args.inkling_prefix_storage,
+                          args.inkling_idle_seconds)
             finally:
                 host_sock.close()
                 try:

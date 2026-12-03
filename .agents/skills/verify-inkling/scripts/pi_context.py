@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -69,6 +70,31 @@ def archive_document(tok, tokens, seed, pi_marker_tokens):
     return text[len(left):len(text) - len(right) if right else None], expected, overhead
 
 
+def wait_for_unload(pid, timeout, directory, turn):
+    """Observe the original model process and its relay across a real gap between Pi turns."""
+    def snapshot(name):
+        dest = directory / f"{turn}-{name}.json"
+        subprocess.run([sys.executable, Path(__file__).with_name("service_memory.py"), "--pid", str(pid),
+                        "--out", dest], check=True, stdout=subprocess.DEVNULL)
+        return json.loads(dest.read_text())["last_gb"]
+
+    started = time.monotonic()
+    loaded = snapshot("loaded")
+    # Poll just the model PID. Resolve the whole service again after the weights leave it.
+    meter = runpy.run_path(str(ROOT / "bin/bench-memory.py"))
+    lib = meter["native"]()
+    while time.monotonic() - started < timeout:
+        item = meter["sample"](lib, pid)
+        if item is None:
+            raise RuntimeError("Inkling exited during the idle interval")
+        if loaded["mlx"] - item[0] / 1e9 >= 4:
+            idle = snapshot("idle")
+            if loaded["mlx"] - idle["mlx"] >= 4:
+                return dict(loaded_gb=loaded, unloaded_gb=idle, observed_after_s=round(time.monotonic() - started, 3))
+        time.sleep(0.2)
+    raise RuntimeError(f"model footprint did not drop by 4 GB within {timeout}s after {turn}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--tokens", type=int, choices=CONTEXT_LENGTHS, required=True)
@@ -76,8 +102,12 @@ def main():
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--agent-dir", type=Path, default=DEFAULT_AGENT_DIR, help="Pi configuration for this trial")
     ap.add_argument("--server-log", type=Path, help="cross-check actual output budgets in the assembly adapter log")
+    ap.add_argument("--idle-server-pid", type=int, help="observe removal of model weights after both document turns")
+    ap.add_argument("--idle-wait", type=int, default=60, help="maximum seconds to observe each unload")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
+    if args.idle_server_pid is not None and (args.idle_server_pid <= 0 or args.idle_wait <= 0):
+        ap.error("idle measurements require a positive server PID and timeout")
     if args.out.exists():
         ap.error("choose a fresh output filename")
     if not (args.agent_dir / "models.json").is_file():
@@ -95,9 +125,13 @@ def main():
             session = Path(directory) / "chat.jsonl"
             fresh = report["fresh"] = ask(args, content, session)
             fresh["correct"] = score(fresh["reply"], expected)
+            if args.idle_server_pid is not None:
+                report["after_fresh"] = wait_for_unload(args.idle_server_pid, args.idle_wait, Path(directory), "fresh")
             question, name = middle_fact(content)
             follow = report["follow_up"] = ask(args, question, session)
             follow.update(expected=name, correct=follow["reply"].strip(" .\n\t").casefold() == name.casefold())
+            if args.idle_server_pid is not None:
+                report["after_follow_up"] = wait_for_unload(args.idle_server_pid, args.idle_wait, Path(directory), "follow")
         replay = report["replay"] = ask(args, content)
         replay["correct"] = score(replay["reply"], expected)
         report["passed"] = (all(row["correct"] and row["prompt_tokens"] == args.tokens for row in (fresh, replay))
@@ -106,7 +140,7 @@ def main():
         if args.server_log:
             with args.server_log.open("rb") as server_log:
                 server_log.seek(log_start)
-                rows = [json.loads(line.removeprefix(b"Inkling ")) for line in server_log if line.startswith(b"Inkling ")]
+                rows = [json.loads(line.removeprefix(b"Inkling ")) for line in server_log if line.startswith(b"Inkling {")]
             if len(rows) != 4:
                 raise ValueError(f"expected calibration and three isolated requests in server log, found {len(rows)}")
             for client, server in zip((fresh, follow, replay), rows[1:], strict=True):

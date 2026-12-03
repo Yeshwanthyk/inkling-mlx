@@ -3,10 +3,16 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 model=${INKLING_WEIGHTS:-"$root/models/inkling-5.4"}
 port=${INKLING_PORT:-18080}
+# Free the model between chats after this many quiet seconds. Empty keeps it resident.
+idle=${INKLING_IDLE_SECONDS:-}
 export LAMQ_GLOBAL_KV=${LAMQ_GLOBAL_KV:-q4}
 export LAMQ_SPLIT_CACHE_MB=${LAMQ_SPLIT_CACHE_MB:-256}
 if [ "${1:-}" = "--tools" ]; then
     shift
+    if [ -n "$idle" ]; then
+        echo "INKLING_IDLE_SECONDS applies to the assembly endpoint; --tools keeps the model resident." >&2
+        exit 1
+    fi
     # Use the author's native OpenAI tool protocol with one resident MLX model.
     exec "$root/.venv/bin/python" -c '
 import mlx.core as mx, runpy, sys
@@ -25,6 +31,9 @@ if [ "${1:-}" = "--low-ram" ]; then
         exit 1
     fi
     export PYTHONPATH="$profile${PYTHONPATH:+:$PYTHONPATH}"
+fi
+if [ -n "$idle" ]; then
+    set -- --inkling-idle-seconds "$idle" "$@"
 fi
 exec "$root/.venv/bin/python" "$root/llm.asm/00-engine/runtime/mlx/serve.py" \
     --model "$model" --model-id inkling-mini --port "$port" --prefill-step 64 \

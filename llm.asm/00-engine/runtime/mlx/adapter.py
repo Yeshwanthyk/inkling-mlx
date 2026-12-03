@@ -3,10 +3,13 @@ import argparse
 from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
+import gc
 import json
 import math
+import select
 import struct
 import sys
+import time
 
 import mlx.core as mx
 from mlx_lm import load
@@ -88,28 +91,131 @@ def qwen_backend(model_path, prefill_step, kv_bits, prefix_cache_mb):
     return tokenizer, context_limit, begin
 
 
-def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage):
+def load_inkling_runtime(model_path):
+    """Load the packed Inkling runtime. Tests replace this to stand in for the weights."""
     from runtime_mlx import Runtime
+
+    return Runtime.load(model_path)
+
+
+def _readable(source, timeout):
+    """Whether a frame can start within `timeout`, or None if the stream cannot be polled."""
+    try:
+        return bool(select.select([source], [], [], max(0.0, timeout))[0])
+    except (AttributeError, OSError, TypeError, ValueError):
+        return None
+
+
+class InklingWeights:
+    """Keep the packed Inkling weights only while a request can use them.
+
+    The serial engine carries one request at a time, and the adapter's blocking read is
+    otherwise the only work left. With `idle_seconds` set, the loop frees the native
+    weights once the stream has been quiet that long, and the next BEGIN reloads them.
+    A retained prefix checkpoint is a function of its token prefix alone, so `bind`
+    hands it to whichever loaded model instance replays it.
+    """
+
+    def __init__(self, model_path, idle_seconds=None, load=load_inkling_runtime):
+        self.model_path = model_path
+        self.idle_seconds = idle_seconds
+        self.load = load
+        self.cache = None
+        self.active = False
+        self.warned = False
+        self.runtime = self._load()
+        self.deadline = time.monotonic() + idle_seconds if idle_seconds is not None else None
+
+    def bind(self, cache):
+        """Retain `cache`'s checkpoints across reloads by binding it to each model."""
+        self.cache = cache
+        if self.runtime is not None:
+            cache.model = self.runtime.model.inner
+
+    def _load(self):
+        runtime = self.load(self.model_path)
+        if self.cache is not None:
+            self.cache.model = runtime.model.inner
+        return runtime
+
+    def acquire(self):
+        """Take the weights for one request, reloading after an idle release."""
+        if self.runtime is None:
+            self.runtime = self._load()
+        self.active = True
+        return self.runtime
+
+    def end(self):
+        """Record that no request holds the weights and start the idle window."""
+        self.active = False
+        if self.idle_seconds is not None:
+            self.deadline = time.monotonic() + self.idle_seconds
+
+    def release(self):
+        """Free native weights and their MLX buffers while no request holds them."""
+        if self.active or self.runtime is None:
+            return False
+        self.runtime = None
+        if self.cache is not None:
+            self.cache.model = None
+        gc.collect()
+        mx.clear_cache()
+        print("Inkling idle unload: released the native weights", file=sys.stderr, flush=True)
+        return True
+
+    def wait_quiet(self, source):
+        """Free the weights once the engine stream stays quiet for the idle window.
+
+        The serial loop calls this only between frames, so a live request never loses
+        its weights. A frame that is starting, and a stream that cannot be polled, keep
+        them as they did before this option.
+        """
+        if self.active or self.runtime is None or self.idle_seconds is None:
+            return
+        if self.idle_seconds:
+            remaining = self.deadline - time.monotonic()
+            ready = _readable(source, remaining) if remaining > 0 else False
+            if ready is None:
+                if not self.warned:
+                    print("Inkling idle unload needs a pollable engine stream; keeping the weights",
+                          file=sys.stderr, flush=True)
+                    self.warned = True
+                return
+            if ready:
+                return
+        self.release()
+
+
+def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage, idle_seconds=None):
     from runtime_mlx.inkling import stream_serial
     from inkling_cache import InklingPrefixCache
     from runtime_mlx.server import OutputParser, SPECIAL
 
-    rt = Runtime.load(model_path)
+    weights = InklingWeights(model_path, idle_seconds)
+    rt = weights.runtime
     tokenizer = rt.tokenizer
     special = {k: tokenizer.convert_tokens_to_ids(v) for k, v in SPECIAL.items()}
     config = json.loads((rt.model_path / "config.json").read_text())
     window = config["text_config"]["model_max_length"]
     inner = rt.model.inner
-    split = inner.split
     cache = InklingPrefixCache(inner, prefix_cache, prefix_storage) if prefix_cache else None
+    if cache is not None:
+        # A reload rebinds this cache so its retained file checkpoints outlive the weights.
+        weights.bind(cache)
 
     def begin(ids, limit, temperature):
         # The v1 protocol reports reuse before NEXT performs the actual prefill.
-        router = split.detect_router_mode(ids) if split is not None else None
-        if cache is not None:
-            cache.router = router
-        hit = cache.match(ids) if cache is not None else None
-        cached = len(hit.tokens) if hit else 0
+        rt = weights.acquire()
+        try:
+            split = rt.model.inner.split
+            router = split.detect_router_mode(ids) if split is not None else None
+            if cache is not None:
+                cache.router = router
+            hit = cache.match(ids) if cache is not None else None
+            cached = len(hit.tokens) if hit else 0
+        except BaseException:
+            weights.end()
+            raise
 
         def pieces():
             parser = OutputParser(tokenizer, special)
@@ -158,7 +264,7 @@ def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, pref
 
         return pieces(), cached
 
-    return tokenizer, window, begin
+    return tokenizer, window, begin, weights
 
 
 def model_family(model_path):
@@ -169,15 +275,25 @@ def model_family(model_path):
 
 
 def serve(source, sink, model_path, prefill_step=512, kv_bits=None, prefix_cache_mb=0,
-          inkling_prefix_cache_mb=0, max_thinking_tokens=None, inkling_prefix_storage="memory"):
+          inkling_prefix_cache_mb=0, max_thinking_tokens=None, inkling_prefix_storage="memory",
+          inkling_idle_seconds=None):
+    weights = None
     if model_family(model_path) == "inkling":
-        tokenizer, context_limit, begin = inkling_backend(model_path, prefill_step, inkling_prefix_cache_mb,
-                                                          max_thinking_tokens, inkling_prefix_storage)
+        tokenizer, context_limit, begin, weights = inkling_backend(
+            model_path, prefill_step, inkling_prefix_cache_mb, max_thinking_tokens,
+            inkling_prefix_storage, inkling_idle_seconds)
     else:
         tokenizer, context_limit, begin = qwen_backend(model_path, prefill_step, kv_bits, prefix_cache_mb)
     generator = active = None
     try:
-        while raw := source.read(HEADER.size):
+        while True:
+            # The serial loop carries one request at a time, so this gap is the only
+            # place an idle window can free the weights without a live generator.
+            if weights is not None:
+                weights.wait_quiet(source)
+            raw = source.read(HEADER.size)
+            if not raw:
+                break
             kind, size, request = HEADER.unpack(raw)
             if size > MAX_PROMPT_BYTES + OPTIONS.size:
                 raise ValueError("frame exceeds the long-context build limit")
@@ -189,6 +305,8 @@ def serve(source, sink, model_path, prefill_step=512, kv_bits=None, prefix_cache
                 if kind == BEGIN:
                     if generator is not None:
                         generator.close()
+                    if weights is not None:
+                        weights.end()
                     limit, temperature = OPTIONS.unpack_from(payload)
                     if not (1 <= limit <= MAX_GENERATED_TOKENS and math.isfinite(temperature) and 0 <= temperature <= 2):
                         raise ValueError("invalid generation settings")
@@ -216,6 +334,8 @@ def serve(source, sink, model_path, prefill_step=512, kv_bits=None, prefix_cache
             if reply in (END, ACK, ERROR):
                 if generator is not None:
                     generator.close()
+                if weights is not None:
+                    weights.end()
                 active = generator = None
             sink.write(HEADER.pack(reply, len(data), request) + data)
             sink.flush()
