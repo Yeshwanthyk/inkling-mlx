@@ -1,0 +1,36 @@
+{
+  "mode": "CPU replay of legacy insertion and lookup using measured sizes; tensor allocation and inference excluded",
+  "cache_revision": "a5ab405",
+  "quota_mb": 1536,
+  "sequence": [
+    "A",
+    "B",
+    "A"
+  ],
+  "results": [
+    {
+      "tokens": 65536,
+      "logical_bytes": 817790720,
+      "file_bytes": 817548259,
+      "input_report": "r4-malloc1-medium-65536-s31.json",
+      "cached_tokens": [
+        0,
+        0,
+        0
+      ],
+      "retained_files": 1
+    },
+    {
+      "tokens": 131072,
+      "logical_bytes": 1422032640,
+      "file_bytes": 1421528372,
+      "input_report": "r3-direct-pace-medium-131072-s31.json",
+      "cached_tokens": [
+        0,
+        0,
+        0
+      ],
+      "retained_files": 1
+    }
+  ]
+}

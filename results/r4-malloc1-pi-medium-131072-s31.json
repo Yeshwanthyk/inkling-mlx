@@ -1,0 +1,148 @@
+{
+  "passed": false,
+  "tokens": 131072,
+  "seed": 31,
+  "effort": "medium",
+  "window": 180224,
+  "prefix_mb": 1536,
+  "step": 64,
+  "allocator_mb": 0,
+  "global_kv": "q4",
+  "mac_malloc_space_efficient": "1",
+  "runtime_sha256": {
+    "inkling/model.py": "19d0131ec2a7354bb33420ee5036f613823591f7151439fe7a04ed18c16a6e6b",
+    "inkling/generate.py": "02cc4856b3c5d04d273e0764223c21297316f857b18b6c2fa07450f8dd948491",
+    "inkling/fast_kernels.py": "67ad7d1856604d79ea17281c5468252fdc76cf1caa58c6c3109443eff90c6d7b",
+    "inkling/batch.py": "eef8504ff364d11616e41141f9c4b6cc94c9f5d9edcdce8beb57869ef9ee046f"
+  },
+  "source_sha256": {
+    "bin/serve": "d15138a59f6752bf0de8da690d120d2705aa9e2c9066749ee7d8063b7e3f734d",
+    "llm.asm/00-engine/runtime/mlx/serve.py": "b84829003e3b147b9c8ddacd0a06b7764fd9478a45f9c7102f99dfd607e9e701",
+    "llm.asm/00-engine/runtime/mlx/adapter.py": "3bb0f6a000aa68d098ca71800ad83eadc5214dcc719bbf2190cdb34e0e7c9570",
+    "llm.asm/00-engine/runtime/mlx/inkling_cache.py": "ffbc1950b07b7fbbfedfb33794cf40365622aeb8a69d3774ab70519c19b3b019",
+    "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long": "d6bffefc0261887eece45ac690858322a829168f386919b9143ed6aab8f92f11"
+  },
+  "model_manifest_sha256": "d4df32221d66121324e03aad06d72a67bed185df317920bf55368a899e46d6c0",
+  "conversation": {
+    "passed": true,
+    "effort": "medium",
+    "seed": 31,
+    "tokens": 131072,
+    "pi_version": "1.7.0",
+    "expected": [
+      "355843",
+      "513693",
+      "686312"
+    ],
+    "overhead_tokens": 38,
+    "fresh": {
+      "reply": "355843, 513693, 686312",
+      "prompt_tokens": 131072,
+      "cached_tokens": 0,
+      "generated_tokens": 217,
+      "wall_s": 1052.816,
+      "correct": true,
+      "server": {
+        "prompt_s": 1039.7835,
+        "decode_tok_s": 17.3,
+        "thinking_tokens": 201,
+        "requested_output_tokens": 8192,
+        "checkpoint_file_fallbacks": 0
+      }
+    },
+    "follow_up": {
+      "reply": "June Alvi",
+      "prompt_tokens": 131110,
+      "cached_tokens": 131008,
+      "generated_tokens": 90,
+      "wall_s": 7.511,
+      "expected": "June Alvi",
+      "correct": true,
+      "server": {
+        "prompt_s": 1.7721,
+        "decode_tok_s": 17.11,
+        "thinking_tokens": 81,
+        "requested_output_tokens": 8192,
+        "checkpoint_file_fallbacks": 0
+      }
+    },
+    "replay": {
+      "reply": "355843, 513693, 686312",
+      "prompt_tokens": 131072,
+      "cached_tokens": 131008,
+      "generated_tokens": 217,
+      "wall_s": 13.78,
+      "correct": true,
+      "server": {
+        "prompt_s": 0.9184,
+        "decode_tok_s": 17.48,
+        "thinking_tokens": 201,
+        "requested_output_tokens": 8192,
+        "checkpoint_file_fallbacks": 0
+      }
+    }
+  },
+  "model_memory": {
+    "idle_gb": 5.652,
+    "end_gb": 5.719,
+    "peak_gb": 7.495,
+    "worst_pressure": {
+      "level": 4,
+      "name": "critical"
+    },
+    "pressure_samples": {
+      "normal": 4398,
+      "warning": 856,
+      "critical": 11
+    },
+    "samples": 5265
+  },
+  "fresh_input_tok_s": 126.05701090659738,
+  "checkpoints": [
+    {
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 1421528372,
+      "checkpoint_bytes_written": 1421528372,
+      "checkpoint_file_fallbacks": 0
+    },
+    {
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 1421528372,
+      "checkpoint_bytes_written": 1421528372,
+      "checkpoint_file_fallbacks": 0
+    },
+    {
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 1421528372,
+      "checkpoint_bytes_written": 1421528372,
+      "checkpoint_file_fallbacks": 0
+    }
+  ],
+  "service_memory": {
+    "sample_period_s": 0.2,
+    "samples": 5264,
+    "first_gb": {
+      "mlx": 5.6576,
+      "vm": 0.4034,
+      "lima": 0.1033,
+      "ssh": 0.0023,
+      "total": 6.1667
+    },
+    "peak_gb": {
+      "mlx": 7.5421,
+      "vm": 0.4017,
+      "lima": 0.1034,
+      "ssh": 0.0028,
+      "total": 8.05
+    },
+    "last_gb": {
+      "mlx": 5.7185,
+      "vm": 0.4016,
+      "lima": 0.1033,
+      "ssh": 0.0024,
+      "total": 6.2258
+    },
+    "unit": "decimal GB",
+    "scope": "Mac process footprints charged to the service"
+  }
+}

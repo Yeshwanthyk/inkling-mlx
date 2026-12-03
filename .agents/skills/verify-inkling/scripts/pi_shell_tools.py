@@ -1,4 +1,4 @@
-"""Check Pi's ls, grep, and bash against unknown values in a disposable client project."""
+"""Check Pi's read, ls, grep, find, and bash against unknown values in a disposable client project."""
 import argparse
 import json
 from pathlib import Path
@@ -42,9 +42,15 @@ def main():
         count = 1000 + secrets.randbelow(7000)
         (directory / name).write_text("Release marker " + marker + "\n")
         (directory / "sample.bin").write_bytes(b"x" * count)
+        nested = directory / "notes"
+        nested.mkdir()
+        report_name = "checks-" + secrets.token_hex(4) + ".log"
+        (nested / report_name).write_text("complete\n")
         for tool, prompt, value in [
             ("ls", "Use the ls tool on the current directory. Reply with the exact filename starting with ledger-.", name),
             ("grep", "Use the grep tool to search this directory for 'Release marker'. Reply with the value after those words.", marker),
+            ("find", "Use the find tool with pattern **/*.log in this project. Reply with the filename.", report_name),
+            ("read", f"Use the read tool on {name}. Reply with the exact release marker in the file.", marker),
             ("bash", "Use the bash tool to run wc -c < sample.bin. Report just the resulting byte count.", str(count)),
         ]:
             try:

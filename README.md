@@ -66,7 +66,7 @@ pi --model inkling-local/inkling-mini --thinking medium --tools read,ls,grep,fin
   --no-session -p 'What is 8 times 9? Reply with just the integer.'
 ```
 
-The model list should contain `inkling-mini`, and Pi should answer `72`. For interactive use, drop `--no-session -p` and the test prompt. To verify the tools themselves, ask Pi to run `ls`, use `grep` to find a string in this project, and run `pwd` with `bash`. [Recorded tool calls](results/r4-pi-shell-tools.json). If the model is missing from Pi, rerun the registration on the computer running Pi. A connection refusal at port 18080 means the local server or SSH tunnel needs to be started.
+The model list should contain `inkling-mini`, and Pi should answer `72`. For interactive use, drop `--no-session -p` and the test prompt. To verify the tools themselves, ask Pi to run `ls`, use `grep` to find a string in this project, and run `pwd` with `bash`. [Verified calls to all five tools](results/r4-pi-coding-tools.json). If the model is missing from Pi, rerun the registration on the computer running Pi. A connection refusal at port 18080 means the local server or SSH tunnel needs to be started.
 
 ### Optional 128K assembly server
 

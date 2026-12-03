@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "effort": "medium",
+  "pi_version": "1.7.0",
+  "rows": [
+    {
+      "tool": "ls",
+      "called": [
+        "ls"
+      ],
+      "expected": "ledger-c6510a83.txt",
+      "reply": "ledger-c6510a83.txt",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "grep",
+      "called": [
+        "grep"
+      ],
+      "expected": "release-49304e894f",
+      "reply": "release-49304e894f",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "find",
+      "called": [
+        "find"
+      ],
+      "expected": "checks-bb662f00.log",
+      "reply": "notes/checks-bb662f00.log",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "read",
+      "called": [
+        "read"
+      ],
+      "expected": "release-49304e894f",
+      "reply": "release-49304e894f",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "bash",
+      "called": [
+        "bash"
+      ],
+      "expected": "2969",
+      "reply": "2969 bytes",
+      "tool_returned_value": true,
+      "passed": true
+    }
+  ]
+}
