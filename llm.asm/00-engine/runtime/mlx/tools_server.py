@@ -194,6 +194,11 @@ def main(argv=None):
         args.prompt_cache = 0
     elif args.prompt_cache is None:
         args.prompt_cache = int(args.inkling_prefix_cache_mb > 0)
+    from runtime_mlx import inkling
+    from inkling_generate import stream_with_answer_budget
+
+    # Native Engine._run imports this public entry point for each serial request.
+    inkling.stream_serial = stream_with_answer_budget
     native.Engine = ExactCacheEngine
     return native.serve(args)
 

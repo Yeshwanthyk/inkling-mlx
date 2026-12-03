@@ -39,3 +39,15 @@ PYTHONPATH="$PWD/.local/qualified-runtime" .venv/bin/python .agents/skills/verif
 ```
 
 Compare service footprints immediately after the first and second documents. Each sample also records host-wide file-backed pages, compressor use and swapouts. Other applications contribute to those counters. The service-level peak sums simultaneous process footprints. The resident cache limit applies to parked state. Model weights and the active request have their own allocations.
+
+## Lossless checkpoint size
+
+For an isolated measurement, stop the model listener you own and generate a synthetic document checkpoint. This drive uses the same native MLX prefill, chunk size and file format. It tests Zstandard levels 1 and 3 and a reversible 8 KiB bit-plane shuffle before level 3. Install the command-line codec with `brew install zstd` if needed.
+
+```sh
+LAMQ_GLOBAL_KV=q4 PYTHONPATH="$PWD/.local/qualified-runtime" .venv/bin/python \
+  .agents/skills/verify-inkling/scripts/checkpoint_size.py --tokens 4096 --seed 31 \
+  --out .local/verify-checkpoint-size.json
+```
+
+Use `--file PATH` in place of `--tokens N` to measure an existing synthetic safetensors file without loading a model. Every candidate must decompress to the original SHA-256. The reported times include streaming through Python, and decode time includes hashing. The bytes describe SSD capacity. Measure actual time to the next Pi answer and process footprint separately before adopting a file encoding.

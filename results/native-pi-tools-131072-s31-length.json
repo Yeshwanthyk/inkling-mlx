@@ -1,0 +1,41 @@
+{
+  "passed": false,
+  "effort": "medium",
+  "seed": 31,
+  "tokens": 131072,
+  "pi_version": "1.7.0",
+  "expected": [
+    "355843",
+    "513693",
+    "686312"
+  ],
+  "overhead_tokens": 301,
+  "error": "Pi exited 0 with length at medium effort",
+  "path": "native Pi before reserving visible answer space",
+  "model": "inkling-mini",
+  "server": {
+    "prompt_tokens": 131072,
+    "cached_tokens": 0,
+    "prefill_s": 1063.5,
+    "generated_tokens": 8192,
+    "decode_tokens_per_s": 15.9,
+    "finish_reason": "length",
+    "mlx_peak_gb": 7.28
+  },
+  "fresh_input_tokens_per_s": 123.2,
+  "memory": {
+    "sample_period_s": 0.2,
+    "samples": 7802,
+    "peak_gb": 7.765,
+    "idle_gb": 5.799,
+    "end_gb": 5.966,
+    "worst_pressure": {
+      "level": 2,
+      "name": "warning"
+    },
+    "pressure_samples": {
+      "normal": 5364,
+      "warning": 2438
+    }
+  }
+}

@@ -188,7 +188,7 @@ class InklingWeights:
 
 def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage, idle_seconds=None,
                     prefix_disk_mb=None):
-    from runtime_mlx.inkling import stream_serial
+    from inkling_generate import stream_with_answer_budget
     from inkling_cache import InklingPrefixCache
     from runtime_mlx.server import OutputParser, SPECIAL
 
@@ -222,15 +222,9 @@ def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, pref
             parser = OutputParser(tokenizer, special)
             stats = {}
             mx.reset_peak_memory()
-            # A caller's output budget includes hidden reasoning and answer text.
-            # Leave room to close the reasoning channel and return a visible answer.
-            reserve = min(64, max(4, limit // 16))
-            budget = max(0, limit - reserve)
-            if thinking_limit is not None:
-                budget = min(budget, thinking_limit)
-            steps = stream_serial(rt.model, ids, max_tokens=limit, eos_ids={special["eos"]},
-                                  temp=temperature, max_thinking_tokens=budget,
-                                  prefill_chunk=prefill_step, prompt_cache=cache, stats_out=stats)
+            steps = stream_with_answer_budget(rt.model, ids, max_tokens=limit, eos_ids={special["eos"]},
+                                              temp=temperature, max_thinking_tokens=thinking_limit,
+                                              prefill_chunk=prefill_step, prompt_cache=cache, stats_out=stats)
             # Detect effort from the complete header even when a long system message
             # pushes its marker beyond the first prefill chunk.
             if split is not None:

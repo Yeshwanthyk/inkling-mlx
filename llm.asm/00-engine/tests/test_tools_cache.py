@@ -113,6 +113,17 @@ class CacheWiringTests(unittest.TestCase):
                 main(["model", *flags])
                 self.assertEqual(serve.call_args.args[0].prompt_cache, expected)
 
+    def test_pi_and_assembly_share_the_visible_answer_reserve(self):
+        from runtime_mlx import inkling
+        import inkling_generate
+        with patch.object(native, "Engine"), patch.object(native, "serve"), patch.object(inkling, "stream_serial"):
+            main(["model"])
+            self.assertIs(inkling.stream_serial, inkling_generate.stream_with_answer_budget)
+            with patch.object(inkling_generate, "stream_serial") as generate:
+                for total, explicit, expected in ((8192, None, 8128), (64, None, 60), (32, 12, 12), (1, None, 0)):
+                    inkling.stream_serial("model", [7], max_tokens=total, max_thinking_tokens=explicit, temp=0)
+                    generate.assert_called_with("model", [7], max_tokens=total, max_thinking_tokens=expected, temp=0)
+
     def test_memory_storage_keeps_one_budget(self):
         cache = install_exact_cache(Engine(), options(inkling_prefix_storage="memory"))
         self.assertIsNone(cache.file_max_bytes)

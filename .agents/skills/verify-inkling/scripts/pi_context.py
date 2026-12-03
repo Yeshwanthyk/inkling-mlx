@@ -60,10 +60,11 @@ def ask(args, content, session=None):
         if event.get("type") == "message_end" and message.get("role") == "assistant":
             if read_tool and message["stopReason"] == "toolUse":
                 continue
-            if proc.returncode or message["stopReason"] != "stop" or message.get("thinkingLevel") != args.effort:
+            if proc.returncode or message.get("thinkingLevel") != args.effort or message["stopReason"] not in ("stop", "length"):
                 raise ValueError(f'Pi exited {proc.returncode} with {message["stopReason"]} at {message.get("thinkingLevel")} effort')
             usage = message["usage"]
             return dict(reply="".join(part["text"] for part in message["content"] if part["type"] == "text"),
+                        finish_reason=message["stopReason"],
                         prompt_tokens=usage["input"] + usage["cacheRead"] + usage["cacheWrite"],
                         cached_tokens=usage["cacheRead"], generated_tokens=usage["output"],
                         wall_s=round(time.monotonic() - start, 3), **({"read_results": read_results} if read_tool else {}))
@@ -141,17 +142,17 @@ def main():
             content, expected, extra = archive_document(tok, args.tokens, args.seed, calibration["prompt_tokens"])
             report.update(expected=expected, overhead_tokens=extra)
             fresh = report["fresh"] = ask(args, content, session)
-            fresh["correct"] = score(fresh["reply"], expected)
+            fresh["correct"] = fresh["finish_reason"] == "stop" and score(fresh["reply"], expected)
             if args.idle_server_pid is not None:
                 report["after_fresh"] = wait_for_unload(args.idle_server_pid, args.idle_wait, Path(directory), "fresh")
             if args.read_tool:
                 marker = secrets.token_hex(6)
                 (args.project / "marker.txt").write_text(marker + "\n")
                 tool = report["tool"] = ask(args, "Use the read tool on marker.txt. Reply with its exact contents.", session)
-                tool["correct"] = marker == tool["reply"].strip() and marker in json.dumps(tool["read_results"])
+                tool["correct"] = tool["finish_reason"] == "stop" and marker == tool["reply"].strip() and marker in json.dumps(tool["read_results"])
             question, name = middle_fact(content)
             follow = report["follow_up"] = ask(args, question, session)
-            follow.update(expected=name, correct=follow["reply"].strip(" .\n\t").casefold() == name.casefold())
+            follow.update(expected=name, correct=follow["finish_reason"] == "stop" and follow["reply"].strip(" .\n\t").casefold() == name.casefold())
             if args.idle_server_pid is not None:
                 report["after_follow_up"] = wait_for_unload(args.idle_server_pid, args.idle_wait, Path(directory), "follow")
         report["passed"] = (fresh["correct"] and fresh["prompt_tokens"] == args.tokens and fresh["cached_tokens"] == 0
@@ -161,7 +162,7 @@ def main():
             report["passed"] = report["passed"] and tool["correct"] and tool["cached_tokens"] >= args.tokens - 97
         else:
             replay = report["replay"] = ask(args, content)
-            replay["correct"] = score(replay["reply"], expected)
+            replay["correct"] = replay["finish_reason"] == "stop" and score(replay["reply"], expected)
             report["passed"] = (report["passed"] and replay["correct"] and replay["prompt_tokens"] == args.tokens
                                 and replay["cached_tokens"] >= args.tokens - 97)
         if args.server_log and args.read_tool:

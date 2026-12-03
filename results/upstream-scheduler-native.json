@@ -1,0 +1,8 @@
+{
+  "source": "https://github.com/alesha-pro/llm.asm/tree/cb3d23cc96f0e5e1274bc9c92691125b34b912f4/00-engine/runtime/scheduler",
+  "target": "build/test-native",
+  "runtime": "x86-64 Linux ELF through Lima Rosetta on M4 Pro",
+  "sha256": "c705cf4caa132e6b3817bbae14d7db51b2d939c6f95308edaf7477f9a09e6742",
+  "result": "PASS native page allocation, pinning, COW, rollback and exhaustion",
+  "scope": "upstream native scheduler self-test; no MLX inference or GPU benchmark"
+}
