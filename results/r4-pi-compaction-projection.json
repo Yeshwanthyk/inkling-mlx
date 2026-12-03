@@ -1,0 +1,90 @@
+{
+  "piVersion": "1.7.0",
+  "mode": "Pi session projection with a fixed summary, CPU only",
+  "rows": [
+    {
+      "nativePromptTokens": 65536,
+      "laterTurns": 1,
+      "keepRecentTokens": 8192,
+      "archiveRetained": true,
+      "postCompactionEstimatedTokens": 72818
+    },
+    {
+      "nativePromptTokens": 65536,
+      "laterTurns": 1,
+      "keepRecentTokens": 20000,
+      "archiveRetained": true,
+      "postCompactionEstimatedTokens": 72818
+    },
+    {
+      "nativePromptTokens": 65536,
+      "laterTurns": 6,
+      "keepRecentTokens": 8192,
+      "archiveRetained": false,
+      "postCompactionEstimatedTokens": 10037
+    },
+    {
+      "nativePromptTokens": 65536,
+      "laterTurns": 6,
+      "keepRecentTokens": 20000,
+      "archiveRetained": true,
+      "postCompactionEstimatedTokens": 82843
+    },
+    {
+      "nativePromptTokens": 65536,
+      "laterTurns": 12,
+      "keepRecentTokens": 8192,
+      "archiveRetained": false,
+      "postCompactionEstimatedTokens": 10039
+    },
+    {
+      "nativePromptTokens": 65536,
+      "laterTurns": 12,
+      "keepRecentTokens": 20000,
+      "archiveRetained": false,
+      "postCompactionEstimatedTokens": 20064
+    },
+    {
+      "nativePromptTokens": 131072,
+      "laterTurns": 1,
+      "keepRecentTokens": 8192,
+      "archiveRetained": true,
+      "postCompactionEstimatedTokens": 143472
+    },
+    {
+      "nativePromptTokens": 131072,
+      "laterTurns": 1,
+      "keepRecentTokens": 20000,
+      "archiveRetained": true,
+      "postCompactionEstimatedTokens": 143472
+    },
+    {
+      "nativePromptTokens": 131072,
+      "laterTurns": 6,
+      "keepRecentTokens": 8192,
+      "archiveRetained": false,
+      "postCompactionEstimatedTokens": 10037
+    },
+    {
+      "nativePromptTokens": 131072,
+      "laterTurns": 6,
+      "keepRecentTokens": 20000,
+      "archiveRetained": true,
+      "postCompactionEstimatedTokens": 153497
+    },
+    {
+      "nativePromptTokens": 131072,
+      "laterTurns": 12,
+      "keepRecentTokens": 8192,
+      "archiveRetained": false,
+      "postCompactionEstimatedTokens": 10039
+    },
+    {
+      "nativePromptTokens": 131072,
+      "laterTurns": 12,
+      "keepRecentTokens": 20000,
+      "archiveRetained": false,
+      "postCompactionEstimatedTokens": 20064
+    }
+  ]
+}

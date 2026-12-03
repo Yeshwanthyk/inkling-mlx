@@ -45,3 +45,5 @@ PYTHONPATH="$PWD/.local/qualified-runtime" .venv/bin/python .agents/skills/verif
 ```
 
 `--window` is Pi’s estimate window. `--tokens` is the required server-tokenized document length. `--malloc-space-efficient 1` tests Apple's allocator in the server process while the Pi client retains its own policy.
+
+Before changing `compaction.keepRecentTokens`, run `node .agents/skills/verify-inkling/scripts/pi_compaction.mjs`. This CPU check exercises the installed Pi cut-point and session reconstruction on exact 64K/128K native fixtures with one, six and twelve later turns. It reports whether the original document remains verbatim and Pi's estimated prompt size with a fixed summary. To qualify a new default, exercise a real compacted Pi chat, ask for unseen facts near the start, middle and end, and measure the next two requests' cache reuse, real input tokens, answer time and whole-service peak. A summary can omit an arbitrary original detail. Keep the source available when exact recall matters. [Pi compaction](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/compaction.md).
