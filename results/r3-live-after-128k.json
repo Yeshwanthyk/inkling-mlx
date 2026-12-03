@@ -1,0 +1,27 @@
+{
+  "sample_period_s": null,
+  "samples": 1,
+  "first_gb": {
+    "mlx": 5.9443,
+    "vm": 0.4034,
+    "lima": 0.1134,
+    "ssh": 0.0034,
+    "total": 6.4644
+  },
+  "peak_gb": {
+    "mlx": 5.9443,
+    "vm": 0.4034,
+    "lima": 0.1134,
+    "ssh": 0.0034,
+    "total": 6.4644
+  },
+  "last_gb": {
+    "mlx": 5.9443,
+    "vm": 0.4034,
+    "lima": 0.1134,
+    "ssh": 0.0034,
+    "total": 6.4644
+  },
+  "unit": "decimal GB",
+  "scope": "Mac process footprints charged to the service"
+}

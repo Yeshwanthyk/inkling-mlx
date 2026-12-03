@@ -2,46 +2,59 @@
 
 Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fateev’s `llm.asm/00-engine` handles HTTP, templates, streaming, cancellation and token accounting. LookAtMyQuant runs the model on the Mac GPU over Metal. A small Linux VM runs the x86-64 HTTP executable through Rosetta. The checkpoint stays on macOS.
 
-The assembly HTTP profile with 96K checkpoint capacity is pinned at [m4-pro-96k-http-v2](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-96k-http-v2). The prepared listener uses the locked upstream MLX runtime. The lower-peak runtime is available as an opt-in copy. The original 64K configuration is pinned at [m4-pro-64k-ram-v1](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-64k-ram-v1). The prepared Mac runs the assembly service in the `inkling-local` tmux session. Attach with `tmux attach -t inkling-local` to see or stop it.
+The M4 Pro release is pinned at [m4-pro-128k-pi-v3](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-128k-pi-v3). It uses the resident Inkling 2 Mini 5.4 GB checkpoint, the original assembly HTTP protocol, native Q4 global KV on Metal and a private file for exact prefix reuse. The prepared Mac runs one assembly listener in the `inkling-local` tmux session on `http://127.0.0.1:18080/v1` with model ID `inkling-mini`.
 
-## Run
+## Use Inkling in Pi
 
-On the prepared Mac, run `bin/serve` from this checkout if the service is stopped. A running instance serves `http://127.0.0.1:18080/v1/chat/completions` with model ID `inkling-mini`.
+On the prepared Mac, start a long-context chat from this checkout:
 
 ```sh
-bin/serve
-# In another terminal
-bin/install-pi-model
-pi --no-tools --no-mcp --model inkling-local/inkling-mini --thinking high
+pi --offline --agent-dir "$PWD/.local/pi-long" --no-tools --no-mcp --model inkling-local/inkling-mini --thinking medium
 ```
 
-For Pi coding tools, stop the assembly server with Ctrl-C in its terminal, then start `bin/serve --tools` on the same port. This mode uses LookAtMyQuant’s function-call grammar and OpenAI tool response parser. Select the same model in Pi. Run `pi --model inkling-local/inkling-mini --thinking high` to use its tools. A real Pi invocation used `read` to return an unpredictable value from a local file. [Tool-call proof](results/pi-read-tool.json). The assembly endpoint accepts named reasoning levels, defaults to high and accepts up to 8,192 generated tokens with the long-context build. Pi advertises a 73,728-token total window so a 65,536-token input has room for the full output allowance. Pi’s own history compaction may run earlier. Pass `--thinking medium` in Pi for medium effort. The output budget includes private reasoning. The adapter reserves up to 64 tokens for a visible answer near exhaustion.
+Use `--thinking high` for high effort. If the server has stopped, run `bin/serve --low-ram` in another terminal. On a fresh checkout, follow the installation and [runtime preparation](#low-ram-runtime), then run `bin/install-pi-model --long-chat`. This creates a dedicated Pi profile with a 180,224-token estimate window. On the tested archive that gives Pi enough headroom to send 131,072 actual input tokens and request all 8,192 output tokens. Token estimates vary with document content. The profile gives local prefills 31 minutes of HTTP idle time and reserves 4,096 tokens for automatic history compaction. Long replies can still trigger compaction. [Pi settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md#network-and-retries).
 
-The launcher selects `models/inkling-5.4`. Set `INKLING_WEIGHTS="$PWD/models/inkling-2-mini"` to use the original flash-split quantization. The flash-split download is optional. Both artifacts hold the same 26.4B-parameter model architecture. Quantization affects answer quality as well as speed.
-
-The assembly launcher allows 1,280 decimal MB of exact retained state. A single 98,304-token document at medium reasoning used a 1.120 GB temporary checkpoint; the follow-up reused 98,240 tokens. The stock runtime read 158.0 fresh tokens/s with a 9.296 GB whole-service peak. The first answer took 637.7 s and the different follow-up took 7.3 s. For the previous cache budget pass `--inkling-prefix-cache-mb 1024`. Pi still has its verified 73,728-token total window. Use the assembly HTTP API for the 96K input profile. [96K stock run and full-budget replay](results/r2-stock-medium-98304-s31.json).
+For coding tools, stop the assembly listener and run `bin/serve --tools`, then use `bin/install-pi-model` and `pi --model inkling-local/inkling-mini --thinking high`. This separate native endpoint provides function calls and a 73,728-token total window. A real Pi read-tool request retrieved a fresh marker from a local file. [Tool verification](results/pi-read-tool.json).
 
 ## M4 Pro performance
 
-These batch-one runs used the 24 GiB M4 Pro, 64-token prefill chunks, an MLX allocator cache of zero, the 384 MiB assembly guest and one exact file-backed checkpoint. Each document starts with zero cached tokens. The follow-up asks a different question about the same document. The output allowance for the table is 2,048 tokens.
+Single-user runs on a 24 GiB M4 Pro with macOS 26.6. A fresh document starts with zero cached tokens. The next request asks about a separate middle-of-document fact. First visible text includes thinking time. Peak memory sums simultaneous macOS physical-footprint samples for the model process, HTTP VM, Lima and SSH. Memory uses decimal GB. The matched HTTP runs allow 2,048 generated tokens. The fresh high-effort 64K case used the full allowance and returned the three requested codes. Pi uses an 8,192-token allowance.
 
-| Fresh input / effort | Input tok/s | Generated tok/s | First visible | Follow-up visible | Peak model process | Peak whole service |
-|---|---:|---:|---:|---:|---:|---:|
-| [16K / high](results/direct-control-high-16384-s21.json) | 209.0 | 24.5 | 95.3 s | 4.8 s | 7.41 GB | 7.93 GB |
-| [64K / medium](results/pinned-medium-65536-s31.json) | 175.8 | 20.5 | 385.9 s | 6.0 s | 8.22 GB | 8.67 GB |
-| [64K / high](results/pinned-high-65536-s41.json) | 176.1 | 20.5 | 468.4 s | 8.6 s | 8.24 GB | 8.64 GB |
+| Fresh input | Reasoning | Fresh input tok/s | Generated tok/s | First visible | Follow-up visible | Whole service peak |
+|---:|---|---:|---:|---:|---:|---:|
+| [16,384](results/r3-direct-pace-high-16384-s21.json) | high | 179.9 | 24.5 | 108.0 s | 5.0 s | 7.10 GB |
+| [65,536](results/r3-direct-pace-medium-65536-s31.json) | medium | 153.1 | 20.6 | 441.2 s | 6.2 s | 7.56 GB |
+| [65,536](results/r3-direct-pace-high-65536-s41.json) | high | 153.0 | 20.4 | 524.7 s | 8.9 s | 7.52 GB |
+| [131,072](results/r3-direct-pace-medium-131072-s31.json) | medium | 128.1 | 17.6 | 1045.3 s | 7.4 s | 8.28 GB |
 
-At 64K, both efforts reused 65,472 tokens and answered both questions correctly. One private 0.818 GB scratch file retained the prefix with its original tensor bytes. The model process settled to 5.933 GB at high and 5.928 GB at medium after the 64K follow-ups. The complete running service measured 6.52 GB after the short verification chats. With local weights installed and the guest running, a fresh server process returned the first short arithmetic answer in 6.05 s. First-visible latency on a fresh 64K document also includes several minutes reading the document and generating its reasoning. [Idle footprint](results/service-idle.json), [startup](results/service-readiness.jsonl).
+At 64K the original profile peaked at 8.67 GB for medium and 8.64 GB for high, versus 7.56 and 7.52 GB here. It read 176 fresh input tok/s versus 153 on the lower-RAM profile. Both fresh/follow-up answers and their reasoning-token counts matched at both efforts. The new profile recomputes identical projection weights, limits queued prefill work and writes directly from the paused decoder. [Original medium](results/pinned-medium-65536-s31.json), [original high](results/pinned-high-65536-s41.json), [controlled experiments](log.md).
 
-Both efforts passed five general answer checks and six cache scenarios passed. The measurements cover one long document per effort and two distinct seeds. Scores establish behavior on these cases. The checkpoint author measured 76.8% strict HumanEval on this quantization versus 89.6% on the source weights. [Medium](results/quality-qualified-medium.json), [high](results/quality-qualified-high.json), [cache edits](results/cache-qualified.jsonl), [model-card evaluation](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB/blob/d470c9c15fdccf7380c401c7fd72e291d92c6b0d/README.md).
+At 128K medium, a single 1.422 GB temporary file retained 131,008 tokens. A different HTTP question hit that checkpoint in 7.40 s and a replay with the full 8,192-token output allowance returned the three passkeys in 23.10 s. The fresh question took 17m 25s. The configured file budget is 1,536 decimal MB, allocated as documents arrive. Keep the server running to reuse a document. A restart closes its private cache file. Editing the document before the saved prefix can require a fresh read. With the guest already running, a new server process answered a short arithmetic question in 6.55 s. The live service measured 6.59 GB after short chats. [128K HTTP results](results/r3-direct-pace-medium-131072-s31.json), [live idle footprint](results/r3-live-idle.json).
 
-### Lower peak RAM on the same weights
+Pi 1.7.0 also sent exactly 131,072 fresh tokens. At medium reasoning its complete first answer took 1042.2 s. Resuming the same Pi session retrieved a different fact in 7.2 s with 131,008 cached tokens. Replaying the original document took 13.6 s. Pi times include CLI startup and the complete answer. The model process peaked at 7.77 GB. The entire service used 6.46 GB after replay. All three requests asked for 8,192 output tokens. [Live Pi conversation](results/r3-pi-medium-131072-s31.json), [Pi process samples](results/r3-pi-medium-131072-s31-process.json), [post-conversation service footprint](results/r3-live-after-128k.json).
 
-At 65,536 fresh tokens the experimental MLX runtime used **8.05–8.06 GB for the whole service**, down from **8.64–8.67 GB** on the tag. Fresh input ran at **165.6 tokens/s** versus 175.8–176.1. Generated output stayed near 20.5 tokens/s. On the two matched documents, both efforts returned the same answers and reused 65,472 tokens on the follow-up. At 16K high the service used 7.40 GB versus 7.94 GB. The saving comes from releasing prior-chunk arrays earlier and recomputing identical FP16 projection weights across passes. [16K](results/r2-both-high-16384-s21.json), [64K medium](results/r2-both-medium-65536-s31.json), [64K high](results/r2-both-high-65536-s41.json).
+The long Pi benchmark uses a fixed system message and disables tools, extensions and repository instructions to make the input count reproducible. Interactive chats can have a different prompt overhead.
 
-At **98,304 fresh tokens** and medium effort, the same changes reduced whole-service peak from **9.30 to 8.69 GB**. Fresh input ran at 151.6 tok/s, generation at 18.7 tok/s, and first visible text took 663.9 s. A different question about the document took 7.4 s with 98,240 cached tokens. The full-budget replay passed as well. For short documents, an optional 6,200 MB MLX scheduling guideline brought the 16K high peak to 7.23 GB at 202.5 input tok/s. At 64K it saved only 3 MB and reduced speed, so the long-context profile uses the device default. [96K medium](results/r2-overlay-medium-98304-s31.json), [16K guideline](results/r2-overlay-limit-high-16384-s21.json), [64K guideline](results/r2-overlay-limit-medium-65536-s31.json).
+The numerical verifier compared all 200,058 final-token logits, 248 decoder-state tensors and logical offsets at 15 input lengths. A separate 4,097-token case compared uninterrupted prefill with a checkpointed prefill and a restored replay. Six real cache-edit cases and five general questions per reasoning level also passed. These checks cover the pinned quantization and tested prompts. The model author reports 76.8% strict HumanEval on this quantization and 89.6% on its source weights. [Numerical checks](results/r3-qualified-checkpoint-parity.json), [cache edits](results/r3-live-cache.jsonl), [medium](results/r3-live-answers-medium.json), [high](results/r3-live-answers-high.json), [model-card evaluation](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB/blob/d470c9c15fdccf7380c401c7fd72e291d92c6b0d/README.md).
 
-The runtime check compared all 200,058 final-token logits, 248 state tensors and decoder offsets at 13 prompt shapes. Every digest matched stock. After releasing the test cases, MLX reported 5.438 GB of active allocations in both processes. These checks cover this packed model and this M4 Pro. To try the candidate alongside the installed wheel, follow the [disposable runtime recipe](.agents/skills/verify-inkling/features/long-context.md). [Stock state](results/r2-parity-stock.json), [candidate state](results/r2-parity-both.json).
+Historical pins and comparisons include the [64K assembly baseline](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-64k-ram-v1), the [96K runtime](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-96k-http-v2), and the [full decision log](results/decisions.tsv).
+
+## Low-RAM runtime
+
+On the prepared Mac, `bin/serve --low-ram` starts the assembly HTTP endpoint with the qualified MLX runtime. The `.local/qualified-runtime` directory identifies the copy used on this checkout. Plain `bin/serve` uses the Python environment's runtime. The `--tools` command uses the native tool server.
+
+For a fresh checkout, install the locked environment in the next section, then run these commands once. They patch a copy of the pinned package. The second patch limits outstanding GPU work during prefill. The assembly adapter saves the exact live decoder state into a private file.
+
+```sh
+root="$PWD"
+mkdir -p .local
+variant=$(mktemp -d "$root/.local/runtime.XXXXXX")
+package=$(.venv/bin/python -I -c 'import importlib.util as u; from pathlib import Path; print(Path(u.find_spec("runtime_mlx").origin).parent)')
+cp -R "$package" "$variant/runtime_mlx"
+(cd "$variant" && patch -p1 < "$root/results/r2-prefill-experiment.patch" && patch -p1 < "$root/results/r3-pace.patch") &&
+  test ! -e "$root/.local/qualified-runtime" && ln -s "$variant" "$root/.local/qualified-runtime"
+bin/serve --low-ram
+```
 
 ## Reproduce
 

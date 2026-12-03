@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "effort": "medium",
+  "seed": 31,
+  "tokens": 131072,
+  "pi_version": "1.7.0",
+  "expected": [
+    "355843",
+    "513693",
+    "686312"
+  ],
+  "overhead_tokens": 38,
+  "fresh": {
+    "reply": "355843, 513693, 686312",
+    "prompt_tokens": 131072,
+    "cached_tokens": 0,
+    "generated_tokens": 217,
+    "wall_s": 1042.214,
+    "correct": true,
+    "server": {
+      "prompt_s": 1029.548,
+      "decode_tok_s": 17.6,
+      "thinking_tokens": 201,
+      "requested_output_tokens": 8192,
+      "checkpoint_file_fallbacks": 0
+    }
+  },
+  "follow_up": {
+    "reply": "June Alvi",
+    "prompt_tokens": 131110,
+    "cached_tokens": 131008,
+    "generated_tokens": 90,
+    "wall_s": 7.193,
+    "expected": "June Alvi",
+    "correct": true,
+    "server": {
+      "prompt_s": 1.6905,
+      "decode_tok_s": 17.5,
+      "thinking_tokens": 81,
+      "requested_output_tokens": 8192,
+      "checkpoint_file_fallbacks": 0
+    }
+  },
+  "replay": {
+    "reply": "355843, 513693, 686312",
+    "prompt_tokens": 131072,
+    "cached_tokens": 131008,
+    "generated_tokens": 217,
+    "wall_s": 13.554,
+    "correct": true,
+    "server": {
+      "prompt_s": 0.8838,
+      "decode_tok_s": 17.61,
+      "thinking_tokens": 201,
+      "requested_output_tokens": 8192,
+      "checkpoint_file_fallbacks": 0
+    }
+  }
+}
