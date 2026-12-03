@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "observed_one_active_one_waiting": true,
+  "streaming_reply": "84",
+  "second_reply": "21",
+  "before": {
+    "active": 0,
+    "waiting": 0,
+    "max_waiting": 8,
+    "wait_timeout_s": 300
+  },
+  "after": {
+    "active": 0,
+    "waiting": 0,
+    "max_waiting": 8,
+    "wait_timeout_s": 300
+  }
+}

@@ -31,7 +31,7 @@ The measured host was a 24 GB M4 Pro on macOS 26.6. The Mac runs Metal and store
 brew install uv
 export INKLING_ROOT="$HOME/code/personal/inkling-mlx"
 mkdir -p "$(dirname "$INKLING_ROOT")"
-git clone --branch m4-pro-128k-pi-v3.2 https://github.com/Yeshwanthyk/inkling-mlx.git "$INKLING_ROOT"
+git clone --branch m4-pro-128k-pi-v3.3 https://github.com/Yeshwanthyk/inkling-mlx.git "$INKLING_ROOT"
 cd "$INKLING_ROOT"
 uv python install 3.12
 uv venv --python 3.12 .venv
@@ -68,6 +68,16 @@ pi --model inkling-local/inkling-mini --thinking medium --tools read,ls,grep,fin
 
 The model list should contain `inkling-mini`, and Pi should answer `72`. For interactive use, drop `--no-session -p` and the test prompt. To verify the tools themselves, ask Pi to run `ls`, use `grep` to find a string in this project, and run `pwd` with `bash`. [Verified calls to all five tools](results/r4-pi-coding-tools.json). If the model is missing from Pi, rerun the registration on the computer running Pi. A connection refusal at port 18080 means the local server or SSH tunnel needs to be started.
 
+### Monitor overlapping Pi requests
+
+Use one coding server for all your Pi sessions. One request at a time uses the GPU. Up to eight additional requests wait in arrival order for up to five minutes each. They start tokenization and allocate model state when their turn arrives. Cancelling a Pi request releases its place. Streaming, tool calls and normal replies share the same queue.
+
+```sh
+curl -fsS http://127.0.0.1:18080/health
+```
+
+For example, `"active": 1, "waiting": 2` means one request is generating or preparing its prompt and two are queued. `"active": 0, "waiting": 0` is an idle model. A full queue or an expired wait returns HTTP 503 with the specific reason. Wait for the depth to drop, then retry the failed turn. The setup tag in step 1 includes this behavior in `bin/serve --tools`. [Overlapping streaming and non-streaming requests](results/pi-tools-overlap.json).
+
 ### Optional 128K assembly server
 
 To serve long-document chat through `llm.asm/00-engine`, first stop the native tool server with Ctrl-C in its terminal. Install Lima, NASM and the LLVM ELF linker on the Mac. If Rosetta is missing, run `softwareupdate --install-rosetta` and follow its prompt. In the checkout, build the long-context executable and prepare its pinned MLX runtime. [Lima Rosetta support](https://lima-vm.io/docs/config/multi-arch/).
@@ -94,7 +104,7 @@ Create the guest and install `socat` once. Subsequent launches need only `"$INKL
 | Pi provider/model selector | `inkling-local/inkling-mini`, API `openai-completions`, placeholder API key `local` |
 | Weights and tokenizer | `models/inkling-5.4` at revision `d470c9c15fdccf7380c401c7fd72e291d92c6b0d` |
 | Runtime | Python 3.12, MLX and MLX Metal 0.32.5, MLX-LM 0.32.2, Transformers 5.25.1, LookAtMyQuant at `2021877957890c2e7059b8a524a8b3b3d74d0821`. Coding uses the pinned wheel. Assembly `--low-ram` adds two verified patches |
-| Native coding server | 73,728-token total context, batch size 1, 64-token prefill, one prompt-cache entry, 0 MB reusable MLX allocator cache |
+| Native coding server | 73,728-token total context, batch size 1, 64-token prefill, one prompt-cache entry, 0 MB reusable MLX allocator cache, up to 8 waiting requests |
 | Pinned assembly server | Global Q4 KV, 64-token prefill chunks, 0 MB reusable MLX allocator cache, 1,536 decimal MB logical prefix budget, private temporary-file checkpoints |
 | Reasoning and generation | Medium or high, temperature 0, up to 8,192 generated tokens including reasoning. Pi sends the limit as `max_tokens` |
 | Usual Pi configuration | `~/.pi/agent/models.json` unless `PI_CODING_AGENT_DIR` is set. 73,728-token estimate window |
