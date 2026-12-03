@@ -58,7 +58,7 @@ def warmup(url):
 
 
 @contextlib.contextmanager
-def server(step, prefix_mb, allocator_mb, log, port, storage, memory_mb=None, malloc_space_efficient=None, idle_seconds=None):
+def server(step, prefix_mb, allocator_mb, log, port, storage, memory_mb=None, malloc_space_efficient=None, idle_seconds=None, disk_mb=None):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", port))
@@ -69,6 +69,8 @@ def server(step, prefix_mb, allocator_mb, log, port, storage, memory_mb=None, ma
         env["MallocSpaceEfficient"] = str(malloc_space_efficient)
     cmd = [ROOT / "bin/serve", "--prefill-step", str(step), "--inkling-prefix-cache-mb", str(prefix_mb),
            "--mlx-cache-mb", str(allocator_mb)]
+    if disk_mb is not None:
+        cmd.extend(["--inkling-prefix-disk-mb", str(disk_mb)])
     if idle_seconds is not None:
         cmd.extend(["--inkling-idle-seconds", str(idle_seconds)])
     if memory_mb is not None:

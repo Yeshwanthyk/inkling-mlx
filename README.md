@@ -1,6 +1,6 @@
 # Inkling MLX
 
-Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fateev’s `llm.asm/00-engine` handles HTTP, templates, streaming, cancellation and token accounting. LookAtMyQuant runs the model on the Mac GPU over Metal. A small Linux VM runs the x86-64 HTTP executable through Rosetta. The checkpoint stays on macOS.
+Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fateev’s `llm.asm/00-engine` handles HTTP, templates, streaming, cancellation and token accounting. LookAtMyQuant runs the model on the Mac GPU over Metal. The optional long-context server runs the x86-64 HTTP executable through Rosetta in a small Linux VM. Pi coding runs natively on macOS. The checkpoint stays on macOS.
 
 The M4 Pro performance baseline is pinned at [m4-pro-128k-pi-v3](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-128k-pi-v3). It uses the resident Inkling 2 Mini 5.4 GB checkpoint, the original assembly HTTP protocol, native Q4 global KV on Metal and a private file for exact prefix reuse. Run one listener on `http://127.0.0.1:18080/v1` with model ID `inkling-mini`. Choose the native tool server for coding or the assembly server for long-document chat.
 
@@ -31,7 +31,7 @@ The measured host was a 24 GB M4 Pro on macOS 26.6. The Mac runs Metal and store
 brew install uv
 export INKLING_ROOT="$HOME/code/personal/inkling-mlx"
 mkdir -p "$(dirname "$INKLING_ROOT")"
-git clone --branch m4-pro-128k-pi-v3.1 https://github.com/Yeshwanthyk/inkling-mlx.git "$INKLING_ROOT"
+git clone --branch m4-pro-128k-pi-v3.2 https://github.com/Yeshwanthyk/inkling-mlx.git "$INKLING_ROOT"
 cd "$INKLING_ROOT"
 uv python install 3.12
 uv venv --python 3.12 .venv
@@ -93,7 +93,7 @@ Create the guest and install `socat` once. Subsequent launches need only `"$INKL
 | OpenAI-compatible base URL and wire model ID | `http://127.0.0.1:18080/v1` and `inkling-mini` |
 | Pi provider/model selector | `inkling-local/inkling-mini`, API `openai-completions`, placeholder API key `local` |
 | Weights and tokenizer | `models/inkling-5.4` at revision `d470c9c15fdccf7380c401c7fd72e291d92c6b0d` |
-| Runtime | Python 3.12, MLX and MLX Metal 0.32.5, MLX-LM 0.32.2, Transformers 5.25.1, LookAtMyQuant at `2021877957890c2e7059b8a524a8b3b3d74d0821` plus the two verified local patches |
+| Runtime | Python 3.12, MLX and MLX Metal 0.32.5, MLX-LM 0.32.2, Transformers 5.25.1, LookAtMyQuant at `2021877957890c2e7059b8a524a8b3b3d74d0821`. Coding uses the pinned wheel. Assembly `--low-ram` adds two verified patches |
 | Native coding server | 73,728-token total context, batch size 1, 64-token prefill, one prompt-cache entry, 0 MB reusable MLX allocator cache |
 | Pinned assembly server | Global Q4 KV, 64-token prefill chunks, 0 MB reusable MLX allocator cache, 1,536 decimal MB logical prefix budget, private temporary-file checkpoints |
 | Reasoning and generation | Medium or high, temperature 0, up to 8,192 generated tokens including reasoning. Pi sends the limit as `max_tokens` |
@@ -111,7 +111,7 @@ ssh -NT -o ExitOnForwardFailure=yes \
   -L 127.0.0.1:18080:127.0.0.1:18080 you@your-mac
 ```
 
-In another client terminal, clone the same setup tag, install Pi 1.7.0 and run both registrations from step 4 on **the client**. Those scripts use only Python’s standard library. On Windows, `py -3 path/to/bin/install-pi-model` also works. The tunnel uses the provider's normal loopback address. Weights, Metal, Lima and the document checkpoints stay on the host. Run the same model-list and arithmetic checks on the client.
+In another client terminal, clone the same setup tag, install Pi 1.7.0 and run the registrations from step 4 on **the client**. Python 3 is needed for registration. On a Windows client, use your checkout path in place of the shell variable in those commands. Those scripts use only Python’s standard library. On Windows, `py -3 path/to/bin/install-pi-model` also works. The tunnel uses the provider's normal loopback address. Weights, Metal, Lima and the document checkpoints stay on the host. Run the same model-list and arithmetic checks on the client.
 
 Pi’s file and shell tools act on the client’s working directory. With a Windows client, make a Bash-compatible shell available for the `bash` tool (for example Git Bash or a WSL environment). The recorded tool checks used macOS. [Pi tool smoke test](results/r4-pi-shell-tools.json).
 
@@ -152,6 +152,16 @@ bin/serve --low-ram
 To release the model between chats, run `INKLING_IDLE_SECONDS=60 bin/serve --low-ram`. After a quiet minute the same endpoint keeps the saved document and reloads model weights when another request arrives. This option applies to the assembly chat endpoint. [Idle verification](.agents/skills/verify-inkling/features/cache.md#idle-unload-and-return-to-a-chat).
 
 The preparation command verifies the installed wheel, applies both tracked patches to a private copy, and checks the result before publishing it. Re-running it verifies the existing copy. [Runtime profile](results/r3-live-profile.json).
+
+### Keep several long documents on SSD (experimental)
+
+Start the assembly server with two retention limits to keep exact checkpoints for different chats. This example allows 16 decimal MB of retained token IDs, L18 state and in-memory tensor payloads, plus 4 GB of private checkpoint files across up to four entries. The limits cover parked checkpoints. The model, active request, Python objects and macOS file cache consume additional memory.
+
+```sh
+bin/serve --low-ram --inkling-prefix-cache-mb 16 --inkling-prefix-disk-mb 4000
+```
+
+The server closes a file when its checkpoint is evicted or the server exits. If a file write fails, the request continues and that checkpoint is skipped. CPU tests cover both quotas, exact tensor restore, eviction and storage failures. The two-document 64K Pi run is pending. Use the single-budget profile above to reproduce the published performance numbers. [Cache checks](llm.asm/00-engine/tests/test_inkling_cache_state.py), [two-session verification command](.agents/skills/verify-inkling/features/cache.md#two-unrelated-pi-chats).
 
 ## Reproduce
 

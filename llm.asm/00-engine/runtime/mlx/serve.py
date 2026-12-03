@@ -31,6 +31,9 @@ def main():
                         help="Budget for reusable Inkling snapshots in decimal MB")
     parser.add_argument("--inkling-prefix-storage", choices=("memory", "temporary-file"), default="memory",
                         help="Store long Inkling checkpoints in RAM or in a private temporary file")
+    parser.add_argument("--inkling-prefix-disk-mb", type=int, dest="inkling_prefix_disk_mb",
+                        help="Separate budget for retained Inkling checkpoint files in decimal MB, "
+                             "so --inkling-prefix-cache-mb bounds only resident state")
     parser.add_argument("--inkling-idle-seconds", type=int, dest="inkling_idle_seconds",
                         help="Free Inkling weights after this many quiet seconds and reload on the next request")
     parser.add_argument("--max-thinking-tokens", type=int, help="Inkling reasoning budget before the final answer")
@@ -48,8 +51,16 @@ def main():
     family = model_family(args.model)
     if family == "inkling" and (args.kv_bits or args.prefix_cache_mb):
         parser.error("--kv-bits and --prefix-cache-mb apply to Qwen models")
-    if family != "inkling" and (args.inkling_prefix_cache_mb or args.max_thinking_tokens is not None or args.inkling_prefix_storage != "memory"):
+    if family != "inkling" and (args.inkling_prefix_cache_mb or args.max_thinking_tokens is not None
+                                or args.inkling_prefix_storage != "memory" or args.inkling_prefix_disk_mb):
         parser.error("--inkling-prefix-cache and --max-thinking-tokens require an Inkling model")
+    if args.inkling_prefix_disk_mb is not None:
+        if args.inkling_prefix_disk_mb <= 0:
+            parser.error("Inkling checkpoint file budget must be positive")
+        if not args.inkling_prefix_cache_mb:
+            parser.error("--inkling-prefix-disk-mb requires a positive --inkling-prefix-cache-mb")
+        if args.inkling_prefix_storage != "temporary-file":
+            parser.error("--inkling-prefix-disk-mb requires --inkling-prefix-storage temporary-file")
     if args.inkling_idle_seconds is not None and args.inkling_idle_seconds < 0:
         parser.error("idle unload seconds must be nonnegative")
     if family != "inkling" and args.inkling_idle_seconds is not None:
@@ -101,7 +112,7 @@ def main():
                 with host_sock.makefile("rb") as source, host_sock.makefile("wb") as sink:
                     serve(source, sink, args.model, args.prefill_step, args.kv_bits, args.prefix_cache_mb,
                           args.inkling_prefix_cache_mb, args.max_thinking_tokens, args.inkling_prefix_storage,
-                          args.inkling_idle_seconds)
+                          args.inkling_idle_seconds, args.inkling_prefix_disk_mb)
             finally:
                 host_sock.close()
                 try:

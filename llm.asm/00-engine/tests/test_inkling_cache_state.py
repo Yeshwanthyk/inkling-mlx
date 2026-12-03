@@ -1,5 +1,6 @@
 """Check the Inkling prefix cache on CPU: one chunk-aligned checkpoint per document, a
-bounded replayed tail, and the prompt's native prefill chunk partition.
+bounded replayed tail, the prompt's native prefill chunk partition, and the separate
+resident and scratch-file budgets.
 
 The cache imports the packed decoder, so this loads `mlx`; the model and cache states are
 stubs for the policy tests. The file round trip uses native decoder state on MLX’s CPU stream.
@@ -12,6 +13,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runtime" / "mlx"))
+
+import mlx.core as mx
 
 import inkling_cache
 from runtime_mlx.inkling.generate import _prefill_step
@@ -42,6 +45,7 @@ class State:
         self.pos = pos
         self.l18_state = l18_state
         self.chunks = []
+        self._spec_recording = False
 
     def clone(self):
         clone = State(self.pos, self.l18_state)
@@ -51,6 +55,24 @@ class State:
     @property
     def state(self):
         return [Buf(self.KV_BYTES * self.pos)]
+
+
+class TensorState(State):
+    """A state whose retained buffers are real MLX arrays, so file snapshots round-trip."""
+
+    def __init__(self, pos=0, l18_state=None):
+        super().__init__(pos, l18_state)
+        self.kv = mx.zeros(State.KV_BYTES * pos, dtype=mx.uint8)
+
+    @property
+    def state(self):
+        return [self.kv]
+
+    def clone(self):
+        clone = TensorState(self.pos, self.l18_state)
+        clone.chunks = list(self.chunks)
+        clone.kv = mx.array(self.kv)
+        return clone
 
 
 class Model:
@@ -218,6 +240,106 @@ def check_advanced_anchor():
     assert len(cache.entries) == 1 and len(cache.entries[0].tokens) > old_end
 
 
+def check_two_documents_share_the_disk_tier():
+    """Two unrelated equal-length documents stay warm inside a small resident budget."""
+    docs = [document(1030, 0), document(1030, 5_000)]
+    cache = inkling_cache.InklingPrefixCache(MODEL, 0.02, "temporary-file", 0.2)
+    snaps = [cache.save(ids, 1024, TensorState(1024), None) for ids in docs]
+    assert all(isinstance(s.state, inkling_cache.FileCheckpoint) for s in snaps), snaps
+    assert [s.resident for s in snaps] == [4096, 4096], [s.resident for s in snaps]
+    assert [s.size for s in snaps] == [65536 + 4096, 65536 + 4096], [s.size for s in snaps]
+    assert cache.resident_bytes == 8192 <= cache.max_bytes
+    assert cache.nbytes == 139264
+    assert cache.file_bytes == cache.file_bytes_written == sum(s.state.nbytes for s in snaps)
+    assert cache.file_bytes <= cache.file_max_bytes
+    assert cache.match(docs[0] + [1]) is snaps[0] and cache.match(docs[1] + [1]) is snaps[1]
+    assert min(s.size for s in snaps) > cache.max_bytes, "the resident budget alone holds neither"
+    legacy = inkling_cache.InklingPrefixCache(MODEL, 0.02, "temporary-file")
+    assert legacy.save(docs[0], 1024, TensorState(1024), None) is None
+    assert legacy.entries == [] and legacy.file_bytes_written == 0, "one budget still governs"
+    legacy = inkling_cache.InklingPrefixCache(MODEL, 0.1, "temporary-file")
+    a, b = (legacy.save(ids, 1024, TensorState(1024), None) for ids in docs)
+    assert a.state.file.closed and legacy.entries == [b]
+    assert legacy.nbytes == 69632 <= legacy.max_bytes and legacy.resident_bytes == 4096
+    assert legacy.match(docs[0]) is None and legacy.match(docs[1]) is b
+    print("PASS two equal-length documents fit the file tier under a tiny resident cap")
+
+
+def check_disk_failure_never_grows_ram():
+    cache = inkling_cache.InklingPrefixCache(MODEL, 0.02, "temporary-file", 0.2)
+    snap = cache.save(document(1030), 1024, TensorState(1024), None)
+    held = cache.file_bytes, cache.nbytes
+    with patch.object(inkling_cache, "TemporaryFile", side_effect=OSError("No space left on device")):
+        assert cache.save(document(1030, 5_000), 1024, TensorState(1024), None) is None
+        assert cache.save(document(2000), 1792, TensorState(1792), snap) is None
+    assert cache.file_failures == 2 and cache.file_fallbacks == 0
+    assert cache.entries == [snap] and (cache.file_bytes, cache.nbytes) == held
+    assert snap.state.clone().pos == 1024, "the previous checkpoint still restores"
+    print("PASS a failed file write keeps the previous entry and adds no RAM snapshot")
+
+
+def check_quotas_bound_each_tier():
+    too_small = inkling_cache.InklingPrefixCache(MODEL, 0.02, "temporary-file", 0.05)
+    assert too_small.save(document(1030), 1024, TensorState(1024), None) is None
+    assert too_small.entries == [] and too_small.file_bytes == too_small.file_bytes_written == 0 and too_small.file_failures == 0
+    for resident_mb, disk_mb in [(0.02, 0.10), (0.006, 0.20)]:
+        cache = inkling_cache.InklingPrefixCache(MODEL, resident_mb, "temporary-file", disk_mb)
+        docs = [document(1030, prefix) for prefix in (0, 5000)]
+        a, b = (cache.save(ids, 1024, TensorState(1024), None) for ids in docs)
+        assert a.state.file.closed and cache.entries == [b]
+        assert cache.match(docs[0]) is None and cache.match(docs[1]) is b
+        assert cache.resident_bytes <= cache.max_bytes and cache.file_bytes <= cache.file_max_bytes
+    short = inkling_cache.InklingPrefixCache(MODEL, 0.02, "temporary-file", 0.2)
+    snap = short.save(document(200), 199, TensorState(199), None)
+    assert not isinstance(snap.state, inkling_cache.FileCheckpoint)
+    assert snap.resident == snap.size == 68 * 199, (snap.resident, snap.size)
+    assert short.nbytes == snap.size and short.file_bytes == 0
+    assert inkling_cache.InklingPrefixCache(MODEL, 0.01, "temporary-file", 0.2).save(
+        document(200), 199, TensorState(199), None) is None
+    for kwargs in (dict(budget_mb=-1), dict(budget_mb=16, disk_mb=0), dict(budget_mb=16, disk_mb=8),
+                   dict(budget_mb=16, storage="bogus")):
+        try:
+            inkling_cache.InklingPrefixCache(MODEL, **kwargs)
+        except ValueError:
+            continue
+        raise AssertionError(f"unvalidated {kwargs}")
+    inkling_cache.InklingPrefixCache(MODEL, 16, "temporary-file", 8)
+    print("PASS short snapshots stay resident, both quotas bound, and bad limits are refused")
+
+
+def check_retired_files_are_released():
+    cache = inkling_cache.InklingPrefixCache(MODEL, 1, "temporary-file", 1)
+    snaps = [cache.save(document(1030, 10_000 * i), 1024, TensorState(1024), None) for i in range(5)]
+    assert [s.state.file.closed for s in snaps] == [True, False, False, False, False], snaps
+    assert len(cache.entries) == 4 and cache.file_bytes == sum(s.state.nbytes for s in cache.entries)
+    replacement = cache.save(document(2000), 1792, TensorState(1792), snaps[1])
+    assert snaps[1].state.file.closed and not replacement.state.file.closed
+    assert replacement in cache.entries and snaps[1] not in cache.entries and len(cache.entries) == 4
+    print("PASS evicted and replaced scratch files close and leave the live count truthful")
+
+
+def check_failed_restore_is_dropped():
+    cache = inkling_cache.InklingPrefixCache(MODEL, 0.02, "temporary-file", 0.2)
+    ids = document(1030)
+    cache.save(ids, 1024, TensorState(1024), None).state.close()
+    try:
+        cache.prefill(MODEL, ids, ordered=True, prefill_chunk=CHUNK)
+    except (OSError, RuntimeError, ValueError):
+        pass
+    else:
+        raise AssertionError("a released scratch file must not restore")
+    assert cache.restore_failures == 1 and cache.entries == [] and cache.file_bytes == 0
+    print("PASS a released scratch file drops its entry and is counted")
+
+
+def test_tiered_storage():
+    check_two_documents_share_the_disk_tier()
+    check_disk_failure_never_grows_ram()
+    check_quotas_bound_each_tier()
+    check_retired_files_are_released()
+    check_failed_restore_is_dropped()
+
+
 def test_file_checkpoint():
     import mlx.core as mx
     from runtime_mlx.inkling.model import Inkling2Cache
@@ -281,4 +403,5 @@ def test_cache_contract():
 
 if __name__ == "__main__":
     test_cache_contract()
+    test_tiered_storage()
     test_file_checkpoint()

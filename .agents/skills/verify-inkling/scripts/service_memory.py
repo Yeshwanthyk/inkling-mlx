@@ -31,6 +31,7 @@ def main():
     lib = sampler["native"]()
     first = last = peak = None
     count = 0
+    worst_pressure = 0
     while True:
         readings = {k: sampler["sample"](lib, v) for k, v in pids.items()}
         if any(v is None for v in readings.values()):
@@ -41,13 +42,14 @@ def main():
             first = last
         if peak is None or last["total"] > peak["total"]:
             peak = last
+        worst_pressure = max(worst_pressure, *(value[1] for value in readings.values()))
         count += 1
         if not args.watch:
             break
         time.sleep(0.2)
     if not count:
         raise SystemExit("no simultaneous samples")
-    report = dict(sample_period_s=0.2 if args.watch else None, samples=count, first_gb=first,
+    report = dict(sample_period_s=0.2 if args.watch else None, samples=count, worst_pressure_level=worst_pressure, first_gb=first,
                   peak_gb=peak, last_gb=last, unit="decimal GB", scope="Mac process footprints charged to the service")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x") as f:

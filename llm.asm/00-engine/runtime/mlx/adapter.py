@@ -186,7 +186,8 @@ class InklingWeights:
         self.release()
 
 
-def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage, idle_seconds=None):
+def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage, idle_seconds=None,
+                    prefix_disk_mb=None):
     from runtime_mlx.inkling import stream_serial
     from inkling_cache import InklingPrefixCache
     from runtime_mlx.server import OutputParser, SPECIAL
@@ -198,7 +199,7 @@ def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, pref
     config = json.loads((rt.model_path / "config.json").read_text())
     window = config["text_config"]["model_max_length"]
     inner = rt.model.inner
-    cache = InklingPrefixCache(inner, prefix_cache, prefix_storage) if prefix_cache else None
+    cache = InklingPrefixCache(inner, prefix_cache, prefix_storage, prefix_disk_mb) if prefix_cache else None
     if cache is not None:
         # A reload rebinds this cache so its retained file checkpoints outlive the weights.
         weights.bind(cache)
@@ -257,7 +258,10 @@ def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, pref
                     stats["retained_prefix_bytes"] = cache.nbytes if cache is not None else 0
                     if cache is not None:
                         stats.update(prefix_storage=cache.storage, retained_file_bytes=cache.file_bytes,
-                                     checkpoint_bytes_written=cache.file_bytes_written, checkpoint_file_fallbacks=cache.file_fallbacks)
+                                     retained_resident_bytes=cache.resident_bytes,
+                                     checkpoint_bytes_written=cache.file_bytes_written, checkpoint_file_fallbacks=cache.file_fallbacks,
+                                     retained_prefix_limit_bytes=cache.max_bytes, retained_file_limit_bytes=cache.file_max_bytes or 0,
+                                     checkpoint_file_failures=cache.file_failures, checkpoint_restore_failures=cache.restore_failures)
                     stats["retained_prefixes"] = len(cache.entries) if cache is not None else 0
                     stats["peak_mlx_gb"] = round(mx.get_peak_memory() / 1e9, 3)
                     print("Inkling " + json.dumps(stats), file=sys.stderr, flush=True)
@@ -276,12 +280,12 @@ def model_family(model_path):
 
 def serve(source, sink, model_path, prefill_step=512, kv_bits=None, prefix_cache_mb=0,
           inkling_prefix_cache_mb=0, max_thinking_tokens=None, inkling_prefix_storage="memory",
-          inkling_idle_seconds=None):
+          inkling_idle_seconds=None, inkling_prefix_disk_mb=None):
     weights = None
     if model_family(model_path) == "inkling":
         tokenizer, context_limit, begin, weights = inkling_backend(
             model_path, prefill_step, inkling_prefix_cache_mb, max_thinking_tokens,
-            inkling_prefix_storage, inkling_idle_seconds)
+            inkling_prefix_storage, inkling_idle_seconds, inkling_prefix_disk_mb)
     else:
         tokenizer, context_limit, begin = qwen_backend(model_path, prefill_step, kv_bits, prefix_cache_mb)
     generator = active = None
@@ -328,7 +332,7 @@ def serve(source, sink, model_path, prefill_step=512, kv_bits=None, prefix_cache
                             if len(data) > 4096:
                                 raise ValueError("token exceeds the ABI piece limit")
                             reply = TOKEN
-            except (ValueError, KeyError, struct.error, RuntimeError) as exc:
+            except (OSError, ValueError, KeyError, struct.error, RuntimeError) as exc:
                 print(f"MLX request {request}: {exc}", file=sys.stderr)
                 reply, data = ERROR, b""
             if reply in (END, ACK, ERROR):

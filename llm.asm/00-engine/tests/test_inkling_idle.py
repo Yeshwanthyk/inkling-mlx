@@ -50,7 +50,7 @@ class Stub:
         self.loads += 1
         return FakeRuntime(model_path)
 
-    def backend(self, model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage, idle_seconds=None):
+    def backend(self, model_path, prefill_step, prefix_cache, thinking_limit, prefix_storage, idle_seconds=None, prefix_disk_mb=None):
         self.weights = adapter.InklingWeights(model_path, idle_seconds, self.load)
         self.weights.bind(self.cache)
         return FakeTokenizer(), 4096, self.begin, self.weights
@@ -176,6 +176,25 @@ def check_feature_off(root):
     print("PASS the default feature-off server keeps one load across a whole request")
 
 
+def check_io_error_keeps_server_alive(root):
+    stub = Stub()
+    source, sink = io.BytesIO(), io.BytesIO()
+    for request in [1, 2]:
+        send_frame(source, adapter.BEGIN, request, adapter.OPTIONS.pack(8, 0.0) + b"hello")
+    send_frame(source, adapter.NEXT, 2)
+    source.seek(0)
+    def tokens():
+        yield b"ok"
+
+    retry = [OSError("checkpoint read failed"), (tokens(), 0)]
+    with patch.object(stub, "begin", side_effect=retry), patch.object(adapter, "inkling_backend", stub.backend):
+        adapter.serve(source, sink, root, inkling_prefix_cache_mb=16,
+                      inkling_prefix_storage="temporary-file", inkling_prefix_disk_mb=4000)
+    sink.seek(0)
+    assert [read_frame(sink)[:2] for _ in range(3)] == [(adapter.ERROR, 1), (adapter.READY, 2), (adapter.TOKEN, 2)]
+    print("PASS a request I/O failure sends ERROR and the same server serves the next request")
+
+
 def check_unpollable_stream(root):
     stub = Stub()
     source, sink = io.BytesIO(), io.BytesIO()
@@ -239,6 +258,7 @@ def test_idle_contract():
     with tempfile.TemporaryDirectory() as root:
         path = model_dir(root)
         check_feature_off(path)
+        check_io_error_keeps_server_alive(path)
         check_unpollable_stream(path)
         check_serial_loop(path)
 
