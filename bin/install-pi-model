@@ -70,6 +70,6 @@ if args.long_chat:
     settings.setdefault("compaction", {}).setdefault("reserveTokens", 4096)
     if settings != previous_settings:
         write_json(settings_path, settings)
-    print(f'Pi chat: pi --offline --agent-dir "{agent}" --no-tools --no-mcp --model inkling-local/inkling-mini --thinking medium')
+    print(f'Pi chat: pi --agent-dir "{agent}" --no-tools --no-mcp --model inkling-local/inkling-mini --thinking medium')
 else:
     print("Pi model: inkling-local/inkling-mini")

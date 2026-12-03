@@ -1,0 +1,15 @@
+{
+  "fresh_clone": true,
+  "pinned_environment": true,
+  "runtime_prepared": true,
+  "fresh_config_windows": [
+    73728,
+    180224
+  ],
+  "outside_checkout": true,
+  "offline_flag": false,
+  "weights": "existing verified host files",
+  "guest": "existing Alpine Rosetta guest",
+  "linked_elf_sha256": "e669214c080fccee5887993bc5d745a047bd1435a52e1239048a98211a9306ee",
+  "answer": "91"
+}

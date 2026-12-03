@@ -2,19 +2,118 @@
 
 Run Inkling 2 Mini locally on Apple Silicon. The assembly server from Alexey Fateev’s `llm.asm/00-engine` handles HTTP, templates, streaming, cancellation and token accounting. LookAtMyQuant runs the model on the Mac GPU over Metal. A small Linux VM runs the x86-64 HTTP executable through Rosetta. The checkpoint stays on macOS.
 
-The M4 Pro release is pinned at [m4-pro-128k-pi-v3](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-128k-pi-v3). It uses the resident Inkling 2 Mini 5.4 GB checkpoint, the original assembly HTTP protocol, native Q4 global KV on Metal and a private file for exact prefix reuse. The prepared Mac runs one assembly listener in the `inkling-local` tmux session on `http://127.0.0.1:18080/v1` with model ID `inkling-mini`.
+The M4 Pro performance baseline is pinned at [m4-pro-128k-pi-v3](https://github.com/Yeshwanthyk/inkling-mlx/tree/m4-pro-128k-pi-v3). It uses the resident Inkling 2 Mini 5.4 GB checkpoint, the original assembly HTTP protocol, native Q4 global KV on Metal and a private file for exact prefix reuse. Run one listener on `http://127.0.0.1:18080/v1` with model ID `inkling-mini`. Choose the native tool server for coding or the assembly server for long-document chat.
 
-## Use Inkling in Pi
+## Chat with Pi from any directory
 
-On the prepared Mac, start a long-context chat from this checkout:
+For coding, start the native tool server on the Mac with `bin/serve --tools` (setup below). Launch Pi **from the project you want it to work in**:
 
 ```sh
-pi --offline --agent-dir "$PWD/.local/pi-long" --no-tools --no-mcp --model inkling-local/inkling-mini --thinking medium
+pi --model inkling-local/inkling-mini --thinking medium --tools read,ls,grep,find,bash --no-mcp
 ```
 
-Use `--thinking high` for high effort. If the server has stopped, run `bin/serve --low-ram` in another terminal. On a fresh checkout, follow the installation and [runtime preparation](#low-ram-runtime), then run `bin/install-pi-model --long-chat`. This creates a dedicated Pi profile with a 180,224-token estimate window. On the tested archive that gives Pi enough headroom to send 131,072 actual input tokens and request all 8,192 output tokens. Token estimates vary with document content. The profile gives local prefills 31 minutes of HTTP idle time and reserves 4,096 tokens for automatic history compaction. Long replies can still trigger compaction. [Pi settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md#network-and-retries).
+Pi runs the tools on the client, in your current directory. For file edits add `edit,write` to the list. Use `--thinking high` for high effort. Add `--continue` to reopen the latest session in that directory or `--resume` to choose one. Pi sends prompts to the configured loopback endpoint. The optional `--offline` flag skips Pi’s startup network operations. The benchmarks use it.
 
-For coding tools, stop the assembly listener and run `bin/serve --tools`, then use `bin/install-pi-model` and `pi --model inkling-local/inkling-mini --thinking high`. This separate native endpoint provides function calls and a 73,728-token total window. A real Pi read-tool request retrieved a fresh marker from a local file. [Tool verification](results/pi-read-tool.json).
+For 128K document chat, run the [assembly server](#optional-128k-assembly-server) on the Mac and point Pi at its dedicated settings directory. Replace the checkout path if you installed elsewhere. You can run this from any project:
+
+```sh
+pi --agent-dir "$HOME/code/personal/inkling-mlx/.local/pi-long" \
+  --model inkling-local/inkling-mini --thinking medium --no-tools --no-mcp
+```
+
+## Set up an Apple Silicon inference host
+
+The measured host was a 24 GB M4 Pro on macOS 26.6. The Mac runs Metal and stores the weights. The native tool server runs directly on macOS. The optional assembly server adds an Alpine guest for the upstream x86-64 HTTP executable. If another Mac already hosts Inkling, skip to [Connect a second computer](#connect-a-second-computer).
+
+**1. Install the host tools and clone the tested setup.** These commands assume Homebrew, Git and Apple’s Command Line Tools (`xcode-select --install` if needed). The setup tag includes the installer, dependency lock and MLX patches. The weights download separately.
+
+```sh
+brew install uv
+export INKLING_ROOT="$HOME/code/personal/inkling-mlx"
+mkdir -p "$(dirname "$INKLING_ROOT")"
+git clone --branch m4-pro-128k-pi-v3.1 https://github.com/Yeshwanthyk/inkling-mlx.git "$INKLING_ROOT"
+cd "$INKLING_ROOT"
+uv python install 3.12
+uv venv --python 3.12 .venv
+uv pip sync --python .venv/bin/python requirements.lock
+```
+
+**2. Download and verify the exact weights.** The model is Inkling 2 Mini in LookAtMyQuant’s 5.4 GB packed format. The same model download supplies the matching tokenizer. Allow disk space for the weights, Python environment, guest and temporary document checkpoints. [Pinned weight files](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB/tree/d470c9c15fdccf7380c401c7fd72e291d92c6b0d).
+
+```sh
+cd "$INKLING_ROOT"
+model_repo=shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB
+model_rev=d470c9c15fdccf7380c401c7fd72e291d92c6b0d
+.venv/bin/hf download "$model_repo" --revision "$model_rev" --local-dir models/inkling-5.4
+.venv/bin/hf cache verify "$model_repo" --revision "$model_rev" --local-dir models/inkling-5.4 --fail-on-missing-files
+```
+
+**3. Start the coding endpoint.** Leave this command running in its terminal. The model stays resident while the native server runs.
+
+```sh
+"$INKLING_ROOT/bin/serve" --tools
+```
+
+**4. Register the model with Pi.** Run the following in a second terminal. Use Node.js 22.19 or newer and npm. On a fresh Homebrew installation, `brew install node` supplies both. The first registration makes Inkling available in your usual Pi configuration. The second creates a separate long-context profile and prints its absolute path. [Pi CLI](https://github.com/earendil-works/pi/tree/main/packages/coding-agent), [registration source](bin/install-pi-model).
+
+```sh
+export INKLING_ROOT="$HOME/code/personal/inkling-mlx"
+npm install -g @earendil-works/pi-coding-agent@1.7.0
+python3 "$INKLING_ROOT/bin/install-pi-model"
+python3 "$INKLING_ROOT/bin/install-pi-model" --long-chat
+curl -fsS http://127.0.0.1:18080/v1/models
+pi --model inkling-local/inkling-mini --thinking medium --tools read,ls,grep,find,bash --no-mcp \
+  --no-session -p 'What is 8 times 9? Reply with just the integer.'
+```
+
+The model list should contain `inkling-mini`, and Pi should answer `72`. For interactive use, drop `--no-session -p` and the test prompt. To verify the tools themselves, ask Pi to run `ls`, use `grep` to find a string in this project, and run `pwd` with `bash`. [Recorded tool calls](results/r4-pi-shell-tools.json). If the model is missing from Pi, rerun the registration on the computer running Pi. A connection refusal at port 18080 means the local server or SSH tunnel needs to be started.
+
+### Optional 128K assembly server
+
+To serve long-document chat through `llm.asm/00-engine`, first stop the native tool server with Ctrl-C in its terminal. Install Lima, NASM and the LLVM ELF linker on the Mac. If Rosetta is missing, run `softwareupdate --install-rosetta` and follow its prompt. In the checkout, build the long-context executable and prepare its pinned MLX runtime. [Lima Rosetta support](https://lima-vm.io/docs/config/multi-arch/).
+
+```sh
+cd "$INKLING_ROOT"
+brew install lima nasm lld
+make -C llm.asm/00-engine/runtime/http-server LD="$(brew --prefix lld)/bin/ld.lld" build/asm-llm-server-long
+bin/prepare-runtime
+limactl start --name=llm-asm-mlx --vm-type=vz --rosetta --memory=0.375 --cpus=2 \
+  --disk=4 --mount-none --tty=false \
+  --set '.containerd.system=false | .containerd.user=false' template:alpine
+limactl shell --workdir /tmp llm-asm-mlx sudo apk add socat
+bin/serve --low-ram
+```
+
+Create the guest and install `socat` once. Subsequent launches need only `"$INKLING_ROOT/bin/serve" --low-ram`. Use the long-context Pi command above. To go back to coding, stop the assembly server and start `"$INKLING_ROOT/bin/serve" --tools`.
+
+### Model and client configuration
+
+| Setting | Value |
+| --- | --- |
+| OpenAI-compatible base URL and wire model ID | `http://127.0.0.1:18080/v1` and `inkling-mini` |
+| Pi provider/model selector | `inkling-local/inkling-mini`, API `openai-completions`, placeholder API key `local` |
+| Weights and tokenizer | `models/inkling-5.4` at revision `d470c9c15fdccf7380c401c7fd72e291d92c6b0d` |
+| Runtime | Python 3.12, MLX and MLX Metal 0.32.5, MLX-LM 0.32.2, Transformers 5.25.1, LookAtMyQuant at `2021877957890c2e7059b8a524a8b3b3d74d0821` plus the two verified local patches |
+| Native coding server | 73,728-token total context, batch size 1, 64-token prefill, one prompt-cache entry, 0 MB reusable MLX allocator cache |
+| Pinned assembly server | Global Q4 KV, 64-token prefill chunks, 0 MB reusable MLX allocator cache, 1,536 decimal MB logical prefix budget, private temporary-file checkpoints |
+| Reasoning and generation | Medium or high, temperature 0, up to 8,192 generated tokens including reasoning. Pi sends the limit as `max_tokens` |
+| Usual Pi configuration | `~/.pi/agent/models.json` unless `PI_CODING_AGENT_DIR` is set. 73,728-token estimate window |
+| Dedicated long-context Pi profile | `.local/pi-long/{models,settings}.json` under the checkout. Estimate window 180,224, HTTP idle timeout 1,860,000 ms, compaction reserve 4,096 tokens |
+
+Pi estimates long prompts before the server tokenizes them. On the verified archive the larger estimate window let Pi send **131,072 actual input tokens** and still request all 8,192 output tokens. Run one server per Mac and connect multiple Pi sessions to it. The assembly endpoint serves one generation at a time. [Pi 128K verification](results/r3-pi-medium-131072-s31.json), [dependency lock](requirements.lock).
+
+### Connect a second computer
+
+Pi can run on another Mac, Linux or Windows computer with Node, npm and an SSH client. Start the server on the Apple Silicon host as above. On the client, replace `you@your-mac` with an SSH login that can reach that host. Keep the tunnel open:
+
+```sh
+ssh -NT -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:18080:127.0.0.1:18080 you@your-mac
+```
+
+In another client terminal, clone the same setup tag, install Pi 1.7.0 and run both registrations from step 4 on **the client**. Those scripts use only Python’s standard library. On Windows, `py -3 path/to/bin/install-pi-model` also works. The tunnel uses the provider's normal loopback address. Weights, Metal, Lima and the document checkpoints stay on the host. Run the same model-list and arithmetic checks on the client.
+
+Pi’s file and shell tools act on the client’s working directory. With a Windows client, make a Bash-compatible shell available for the `bash` tool (for example Git Bash or a WSL environment). The recorded tool checks used macOS. [Pi tool smoke test](results/r4-pi-shell-tools.json).
 
 ## M4 Pro performance
 
@@ -50,18 +149,15 @@ bin/prepare-runtime
 bin/serve --low-ram
 ```
 
+To release the model between chats, run `INKLING_IDLE_SECONDS=60 bin/serve --low-ram`. After a quiet minute the same endpoint keeps the saved document and reloads model weights when another request arrives. This option applies to the assembly chat endpoint. [Idle verification](.agents/skills/verify-inkling/features/cache.md#idle-unload-and-return-to-a-chat).
+
 The preparation command verifies the installed wheel, applies both tracked patches to a private copy, and checks the result before publishing it. Re-running it verifies the existing copy. [Runtime profile](results/r3-live-profile.json).
 
 ## Reproduce
 
-Use an arm64 Python 3.12 environment, Lima, NASM and an ELF linker. Install the pinned environment with `uv venv --python 3.12 && uv pip sync requirements.lock`. Create the Lima guest and build the server following the [backend instructions](llm.asm/00-engine/runtime/mlx/README.md).
+With the assembly server running, execute these checks from the checkout root:
 
 ```sh
-.venv/bin/hf download shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB \
-  --revision d470c9c15fdccf7380c401c7fd72e291d92c6b0d --local-dir models/inkling-5.4
-# Optional comparison with the retired flash baseline
-.venv/bin/hf download shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB \
-  --revision 5e4fec653bd6de51ff10bb5e1e11b4bdbe09fb45 --local-dir models/inkling-2-mini
 .venv/bin/python llm.asm/00-engine/tests/bench_mlx_http.py --family inkling \
   --model models/inkling-5.4 --model-id inkling-mini --url http://127.0.0.1:18080 \
   --prompt-tokens 16384 --seed 21 --effort high --max-tokens 2048 --follow-up

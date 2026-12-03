@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "effort": "medium",
+  "pi_version": "1.7.0",
+  "rows": [
+    {
+      "tool": "ls",
+      "called": [
+        "ls"
+      ],
+      "expected": "ledger-7f1014f8.txt",
+      "reply": "ledger-7f1014f8.txt",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "grep",
+      "called": [
+        "grep"
+      ],
+      "expected": "release-6d5269e265",
+      "reply": "release-6d5269e265",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "bash",
+      "called": [
+        "bash"
+      ],
+      "expected": "4256",
+      "reply": "4256 bytes",
+      "tool_returned_value": true,
+      "passed": true
+    }
+  ]
+}
