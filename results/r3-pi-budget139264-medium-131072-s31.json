@@ -1,0 +1,14 @@
+{
+  "passed": false,
+  "effort": "medium",
+  "seed": 31,
+  "tokens": 131072,
+  "pi_version": "1.7.0",
+  "expected": [
+    "355843",
+    "513693",
+    "686312"
+  ],
+  "overhead_tokens": 38,
+  "error": "Pi exited 143 with length at medium effort"
+}

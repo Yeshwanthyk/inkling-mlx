@@ -14,13 +14,21 @@ from bench_mlx_http import middle_fact
 from recall_fixture import load_tokenizer, make_case, score
 
 
-def ask(args, content, session=None):
-    cmd = ["pi", "--offline", "--agent-dir", str(ROOT / ".local/pi-long"), "--no-context-files",
+DEFAULT_AGENT_DIR = ROOT / ".local/pi-long"
+MARKER = "Reply with just the integer 7."
+
+
+def pi_command(effort, agent_dir, session=None):
+    cmd = ["pi", "--offline", "--agent-dir", str(agent_dir), "--no-context-files",
            "--no-tools", "--no-mcp", "--no-extensions", "--no-skills", "--mode", "json",
-           "--thinking", args.effort, "--model", "inkling-local/inkling-mini",
+           "--thinking", effort, "--model", "inkling-local/inkling-mini",
            "--system-prompt", "Use the supplied archive to answer the question."]
     cmd.extend(["--session", str(session)] if session else ["--no-session"])
-    cmd.append("-p")
+    return [*cmd, "-p"]
+
+
+def ask(args, content, session=None):
+    cmd = pi_command(args.effort, DEFAULT_AGENT_DIR, session)
     start = time.monotonic()
     proc = subprocess.run(cmd, input=content, cwd=ROOT, text=True, capture_output=True, timeout=2100)
     for line in proc.stdout.splitlines():
@@ -37,11 +45,24 @@ def ask(args, content, session=None):
     raise RuntimeError(f"Pi returned no final assistant message (exit {proc.returncode})")
 
 
+def archive_document(tok, tokens, seed, pi_marker_tokens):
+    rendered = tok.apply_chat_template([dict(role="user", content=MARKER)], tokenize=False,
+                                       add_generation_prompt=True, reasoning_effort="none")
+    overhead = pi_marker_tokens - len(tok.encode(rendered, add_special_tokens=False))
+    ids, expected = make_case(tok, tokens - overhead, seed, "inkling")
+    text = tok.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+    left, right = rendered.split(MARKER)
+    if not text.startswith(left) or not text.endswith(right):
+        raise ValueError("the tokenizer did not round-trip the fixture")
+    return text[len(left):len(text) - len(right) if right else None], expected, overhead
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--tokens", type=int, choices=(4096, 16384, 65536, 98304, 131072), required=True)
     ap.add_argument("--effort", choices=("medium", "high"), required=True)
     ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--server-log", type=Path, help="cross-check actual output budgets in the assembly adapter log")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     if args.out.exists():
@@ -51,19 +72,11 @@ def main():
     report = dict(passed=False, effort=args.effort, seed=args.seed, tokens=args.tokens,
                   pi_version=subprocess.check_output(["pi", "--version"], text=True).strip())
     try:
+        log_start = args.server_log.stat().st_size if args.server_log else None
         tok = load_tokenizer(ROOT / "models/inkling-5.4")
-        marker = "Reply with just the integer 7."
-        rendered = tok.apply_chat_template([dict(role="user", content=marker)], tokenize=False,
-                                           add_generation_prompt=True, reasoning_effort="none")
-        # Pi may add a system message and working directory. Measure its overhead on today's client.
-        calibration = ask(args, marker)
-        extra = calibration["prompt_tokens"] - len(tok.encode(rendered, add_special_tokens=False))
-        ids, expected = make_case(tok, args.tokens - extra, args.seed, "inkling")
-        text = tok.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
-        left, right = rendered.split(marker)
-        if not text.startswith(left) or not text.endswith(right):
-            raise ValueError("the tokenizer did not round-trip the fixture")
-        content = text[len(left):len(text) - len(right) if right else None]
+        # Pi's system message and current directory can change the request length.
+        calibration = ask(args, MARKER)
+        content, expected, extra = archive_document(tok, args.tokens, args.seed, calibration["prompt_tokens"])
         report.update(expected=expected, overhead_tokens=extra)
         with tempfile.TemporaryDirectory(prefix="inkling-pi-context-") as directory:
             session = Path(directory) / "chat.jsonl"
@@ -77,7 +90,21 @@ def main():
         report["passed"] = (all(row["correct"] and row["prompt_tokens"] == args.tokens for row in (fresh, replay))
                             and fresh["cached_tokens"] == 0 and follow["correct"] and follow["prompt_tokens"] > args.tokens
                             and min(follow["cached_tokens"], replay["cached_tokens"]) >= args.tokens - 97)
-    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+        if args.server_log:
+            with args.server_log.open("rb") as server_log:
+                server_log.seek(log_start)
+                rows = [json.loads(line.removeprefix(b"Inkling ")) for line in server_log if line.startswith(b"Inkling ")]
+            if len(rows) != 4:
+                raise ValueError(f"expected calibration and three isolated requests in server log, found {len(rows)}")
+            for client, server in zip((fresh, follow, replay), rows[1:], strict=True):
+                client["server"] = {k: server[k] for k in ("prompt_s", "decode_tok_s", "thinking_tokens",
+                                    "requested_output_tokens", "checkpoint_file_fallbacks")}
+                if (server["prompt_tokens"], server["prompt_cached_tokens"]) != (client["prompt_tokens"], client["cached_tokens"]):
+                    raise ValueError("Pi usage does not match the server counters")
+                if server["requested_output_tokens"] != 8192 or server["checkpoint_file_fallbacks"] != 0:
+                    raise ValueError("Pi output budget or file checkpoint check failed")
+    except (KeyError, ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+        report["passed"] = False
         report["error"] = str(error)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x") as file:

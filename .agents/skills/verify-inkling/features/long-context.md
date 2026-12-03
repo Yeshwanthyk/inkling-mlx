@@ -48,7 +48,7 @@ The trial and sweep record the installed model, prefill, batch and kernel source
 Use `trial.py --memory-mb 6200` or `sweep.py --memory-mb 6200` to test the public MLX scheduler guideline on the assembly path. Its launcher equivalent is `bin/serve --mlx-memory-mb 6200`. Omitting the option uses MLX's device default. The guideline controls when MLX waits for outstanding work. The process and VM have their own measured footprints, and one request can exceed the scheduler guideline. Keep the reusable allocator setting, output budget and weights fixed for a paired measurement.
 
 
-To use the qualified copy for interactive Pi chat, stop the running assembly listener in its owning terminal, then launch `PYTHONPATH="$variant" bin/serve` from this checkout. On the prepared Mac the tested copy is also available at `$PWD/.local/prefill-reference`. Pi uses the same model ID. Run plain `bin/serve` to restore the locked upstream runtime.
+The recipe above reproduces the earlier two-change prefill benchmark. For the current long-context Pi profile use `bin/serve --low-ram` and the [qualified runtime recipe](../../../../README.md#low-ram-runtime). Its 1,536 MB checkpoint budget fits the 128K document. The [Pi verifier](reasoning.md) exercises a fresh conversation and a different follow-up in the same session.
 
 For the 131,072-token trial, use `--tokens 131072 --prefix-mb 1536 --step 64 --service-memory --retry-output-tokens 8192`. The harness verifies that the public API and decoder agree on the number of cached tokens. Both the new question and the replay must reuse the original document up to one prefill chunk and its editable tail. A hit on the chat template alone fails this check.
 

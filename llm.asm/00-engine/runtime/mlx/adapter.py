@@ -147,6 +147,7 @@ def inkling_backend(model_path, prefill_step, prefix_cache, thinking_limit, pref
                 if split is not None:
                     split.router_mode_override = previous_router
                 if stats:
+                    stats["requested_output_tokens"] = limit
                     stats["retained_prefix_bytes"] = cache.nbytes if cache is not None else 0
                     if cache is not None:
                         stats.update(prefix_storage=cache.storage, retained_file_bytes=cache.file_bytes,

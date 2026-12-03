@@ -47,6 +47,8 @@ The command starts one server at a time, retains successful and failed measureme
 
 For the 64K release check, use `--tokens 65536 --step 64 --allocator-mb 0 --storage temporary-file --service-memory`. Add `--retry-output-tokens 8192` to exercise Pi’s full output allowance on the same document after its follow-up. The service sampler includes the VM, Lima, and SSH, and records their simultaneous peak with the model.
 
+For long Pi chats, run the CPU [request budget check](features/reasoning.md) before a full GPU pass. On the live pass, give `pi_context.py` the server log to check that Pi requested the full output allowance on the fresh document, follow-up and replay.
+
 The standalone JSON includes the arguments, source hashes, prompt and cache token counts, final answers, prompt seconds, generated-token throughput, first-visible latency and sampled process footprint. A passing long run requires both correct answers, zero fresh cached tokens, a real follow-up hit, normal system memory pressure and at least 100 fresh input tokens/s. Inspect medium and high reasoning separately. Score general answers as well as passkeys. Keep the lower peak only when matched answers and speed survive. A handful of prompts cannot establish equivalence to the original full-precision checkpoint.
 
 ## Cleanup

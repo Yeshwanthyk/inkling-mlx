@@ -24,7 +24,15 @@ For a long real Pi document, launch the assembly service and prepare the dedicat
 
 ```sh
 .venv/bin/python .agents/skills/verify-inkling/scripts/pi_context.py \
-  --tokens 131072 --seed 31 --effort medium --out .local/verify-pi-128k.json
+  --tokens 131072 --seed 31 --effort medium --server-log .local/local.log --out .local/verify-pi-128k.json
 ```
 
-Pi 1.7.0 defaults to a five-minute HTTP idle timeout. The checkout's dedicated agent directory uses 31 minutes for long local prefills. It sets the automatic compaction reserve to 4,096 tokens. Pi’s default 16,384-token reserve would put its compaction threshold below 128K in this 139,264-token window. The ordinary Pi registration keeps its existing settings. Use the `pi_context.py` report to distinguish time for a fresh document from replay time. [Pi network settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md#network-and-retries).
+Use the stdout/stderr log of the current manual assembly server for `--server-log`. For example, start it with `bin/serve --low-ram > .local/local.log 2>&1`. Keep other requests off that server during the check. The verifier compares Pi and server token counts, checks all three requests asked for 8,192 output tokens, and checks file fallbacks stayed at zero.
+
+Run the CPU budget check first after a Pi upgrade or window change. It sends the same document through the installed Pi client to a temporary local HTTP recorder. It checks the tokenized input length, reasoning level and wire output allowance. It takes a few seconds and does no model inference.
+
+```sh
+.venv/bin/python .agents/skills/verify-inkling/scripts/pi_budget.py --tokens 131072 --seed 31 --effort medium
+```
+
+Pi 1.7.0 estimates fresh input before the model reports usage. On this 131,072-token archive, both 139,264 and 163,840 estimate windows caused Pi to request only one output token. The dedicated profile uses 180,224, a 31-minute idle timeout and a 4,096-token compaction reserve. To reproduce the earlier failure offline, add `--window 139264` to the CPU check. A different document can have a different ratio of characters to Inkling tokens. [Pi output budget](https://github.com/earendil-works/pi/blob/main/packages/ai/src/api/simple-options.ts), [network settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md#network-and-retries).

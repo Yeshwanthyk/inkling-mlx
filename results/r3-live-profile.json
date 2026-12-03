@@ -19,5 +19,18 @@
     "launch_to_answer_s": 6.549,
     "answer": "4",
     "correct": true
-  }
+  },
+  "assembly_sha256": "d6bffefc0261887eece45ac690858322a829168f386919b9143ed6aab8f92f11",
+  "cache_adapter_sha256": "ffbc1950b07b7fbbfedfb33794cf40365622aeb8a69d3774ab70519c19b3b019",
+  "latest_ready": {
+    "mode": "local",
+    "model": "inkling-mini",
+    "models_route_s": 1.246,
+    "launch_to_answer_s": 6.79,
+    "answer": "4",
+    "correct": true
+  },
+  "pi_window_estimate": 180224,
+  "pi_output_allowance": 8192,
+  "mlx_adapter_sha256": "c19491b86b9daac9d0de9f42810a4602e34e740ca076aea242f3a37de2332b46"
 }

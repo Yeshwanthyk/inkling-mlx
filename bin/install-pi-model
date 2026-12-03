@@ -34,7 +34,9 @@ provider = {
                 "compat": {"maxTokensField": "max_tokens", "supportsDeveloperRole": False,
                            "supportsStore": False}}]}
 if args.long_chat:
-    provider["models"][0]["contextWindow"] = 131072 + 8192
+    # Pi estimates a new prompt from its character count before the tokenizer reports usage.
+    # The 128K archive needs headroom for that estimate and an 8192-token response.
+    provider["models"][0]["contextWindow"] = 180224
 
 providers = config.setdefault("providers", {})
 # Upgrade the exact profile installed by the first release. An edited local
@@ -47,7 +49,13 @@ previous = deepcopy(interim)
 prior_model = previous["models"][0]
 prior_model.pop("thinkingLevelMap")
 prior_model.update(reasoning=False, contextWindow=32768)
-if "inkling-local" in providers and providers["inkling-local"] not in (provider, previous, interim, window64):
+known_profiles = [provider, previous, interim, window64]
+if args.long_chat:
+    for old_window in (139264, 163840):
+        old_profile = deepcopy(provider)
+        old_profile["models"][0]["contextWindow"] = old_window
+        known_profiles.append(old_profile)
+if "inkling-local" in providers and providers["inkling-local"] not in known_profiles:
     raise SystemExit("An inkling-local provider with a different configuration already exists.")
 if providers.get("inkling-local") != provider:
     providers["inkling-local"] = provider
@@ -58,7 +66,7 @@ if args.long_chat:
     settings = json.loads(settings_path.read_text()) if settings_path.exists() else {}
     previous_settings = deepcopy(settings)
     settings.setdefault("httpIdleTimeoutMs", 1_860_000)
-    # Pi otherwise compacts a 128K document as soon as the first answer finishes.
+    # Leave space for the full answer budget when Pi estimates a new long input.
     settings.setdefault("compaction", {}).setdefault("reserveTokens", 4096)
     if settings != previous_settings:
         write_json(settings_path, settings)

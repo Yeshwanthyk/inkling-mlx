@@ -1,0 +1,104 @@
+{
+  "pi_version": "1.7.0",
+  "fixture": "Inkling 131072-token archive, seed 31, medium",
+  "scope": "Installed Pi CLI, local HTTP recorder and actual Inkling tokenizer. Responses are fixtures without model inference.",
+  "wire": {
+    "139264": {
+      "calibration": {
+        "prompt_tokens": 59,
+        "max_tokens": 8192
+      },
+      "fresh": {
+        "prompt_tokens": 131072,
+        "max_tokens": 1
+      },
+      "follow_up": {
+        "prompt_tokens": 131110,
+        "max_tokens": 4067
+      },
+      "replay": {
+        "prompt_tokens": 131072,
+        "max_tokens": 1
+      }
+    },
+    "163840": {
+      "calibration": {
+        "prompt_tokens": 59,
+        "max_tokens": 8192
+      },
+      "fresh": {
+        "prompt_tokens": 131072,
+        "max_tokens": 1
+      },
+      "follow_up": {
+        "prompt_tokens": 131110,
+        "max_tokens": 8192
+      },
+      "replay": {
+        "prompt_tokens": 131072,
+        "max_tokens": 1
+      }
+    },
+    "180224": {
+      "calibration": {
+        "prompt_tokens": 59,
+        "max_tokens": 8192
+      },
+      "fresh": {
+        "prompt_tokens": 131072,
+        "max_tokens": 8192
+      },
+      "follow_up": {
+        "prompt_tokens": 131110,
+        "max_tokens": 8192
+      },
+      "replay": {
+        "prompt_tokens": 131072,
+        "max_tokens": 8192
+      }
+    },
+    "196608": {
+      "calibration": {
+        "prompt_tokens": 59,
+        "max_tokens": 8192
+      },
+      "fresh": {
+        "prompt_tokens": 131072,
+        "max_tokens": 8192
+      },
+      "follow_up": {
+        "prompt_tokens": 131110,
+        "max_tokens": 8192
+      },
+      "replay": {
+        "prompt_tokens": 131072,
+        "max_tokens": 8192
+      }
+    }
+  },
+  "failed_live_server": {
+    "mode": "serial",
+    "prompt_tokens": 131072,
+    "prompt_cached_tokens": 0,
+    "tokens": 0,
+    "generated_tokens": 1,
+    "prompt_s": 1027.9397,
+    "rounds_s": 0.0039,
+    "decode_tok_s": 0.0,
+    "median_step_ms": 0.0,
+    "temp": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "thinking_capped": false,
+    "thinking_tokens": 0,
+    "active_gb": 6.909,
+    "peak_gb": 7.437,
+    "retained_prefix_bytes": 1470169064,
+    "prefix_storage": "temporary-file",
+    "retained_file_bytes": 1421528372,
+    "checkpoint_bytes_written": 2123575325,
+    "checkpoint_file_fallbacks": 0,
+    "retained_prefixes": 2,
+    "peak_mlx_gb": 7.437
+  }
+}
