@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Build the qualified low-RAM runtime from the pinned wheel and publish it atomically.
+
+The build copies `runtime_mlx` out of the repository environment, applies the two recorded
+patches, compiles the result and checks the four file hashes in
+`results/r3-live-profile.json`. Only then does it publish `.local/qualified-runtime` as a
+relative symlink. An existing destination that already matches is left alone; one that
+differs is reported and never replaced. A failed build leaves no staging directory behind.
+"""
+import argparse
+import base64
+import csv
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCK = "requirements.lock"
+PROFILE = "results/r3-live-profile.json"
+PATCHES = ("results/r2-prefill-experiment.patch", "results/r3-pace.patch")
+DEFAULT_DEST = ".local/qualified-runtime"
+PACKAGE = "runtime_mlx"
+
+# Resolve the package the way `pip` installed it, ignoring PYTHONPATH and the working directory.
+RESOLVE = """
+import importlib.metadata as md, importlib.util as u, json, pathlib
+try:
+    spec = u.find_spec("runtime_mlx")
+    if spec is None or spec.origin is None:
+        raise RuntimeError("runtime_mlx is not installed")
+    dist = md.distribution("lookatmyquant")
+    print(json.dumps({"package_dir": pathlib.Path(spec.origin).parent.as_posix(),
+                      "site_dir": pathlib.Path(dist.locate_file("")).as_posix(),
+                      "name": dist.metadata["Name"], "version": dist.version,
+                      "direct_url": dist.read_text("direct_url.json") or ""}))
+except Exception as exc:
+    print(json.dumps({"error": f"{type(exc).__name__}: {exc}"}))
+"""
+
+
+class PrepareError(RuntimeError):
+    pass
+
+
+def shown(path):
+    try:
+        return Path(path).relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def venv_python():
+    python = ROOT / ".venv/bin/python"
+    if not python.is_file():
+        raise PrepareError(f"missing {shown(python)}; install the locked environment first (README.md)")
+    return python
+
+
+def pinned_source():
+    """The repository URL and commit that `requirements.lock` pins for lookatmyquant."""
+    for line in (ROOT / LOCK).read_text().splitlines():
+        name, _, spec = line.strip().partition(" @ ")
+        if name.lower() == "lookatmyquant" and spec.startswith("git+") and "@" in spec:
+            url, commit = spec.removeprefix("git+").rsplit("@", 1)
+            if url and commit:
+                return url.removesuffix(".git"), commit
+    raise PrepareError(f"{LOCK} has no lookatmyquant commit pin")
+
+
+def expected_hashes():
+    """The qualified profile: file paths under `runtime_mlx` and their sha256 digests."""
+    try:
+        hashes = json.loads((ROOT / PROFILE).read_text())["runtime_sha256"]
+    except (OSError, KeyError, json.JSONDecodeError) as exc:
+        raise PrepareError(f"cannot read runtime_sha256 from {PROFILE}: {exc}")
+    if not hashes:
+        raise PrepareError(f"{PROFILE} names no qualified runtime files")
+    return {str(rel): str(digest) for rel, digest in hashes.items()}
+
+
+def resolve_install():
+    """Ask the repository environment where the pinned wheel lives, insulated from this shell."""
+    with tempfile.TemporaryDirectory() as scratch:
+        done = subprocess.run([str(venv_python()), "-I", "-c", RESOLVE], cwd=scratch,
+                              capture_output=True, text=True)
+    try:
+        facts = json.loads(done.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        detail = (done.stderr or done.stdout).strip()
+        raise PrepareError(f"cannot inspect the repository environment: {detail}")
+    if "error" in facts:
+        raise PrepareError(f"cannot import the pinned wheel: {facts['error']}")
+    return facts
+
+
+def validate_install(install, hashes):
+    """Require the pinned commit and a wheel nobody has edited, since its bytes are the build input."""
+    url, commit = pinned_source()
+    if install["name"].lower() != "lookatmyquant":
+        raise PrepareError(f"{shown(install['site_dir'])} holds {install['name']}, not lookatmyquant")
+    try:
+        direct = json.loads(install["direct_url"] or "{}")
+    except json.JSONDecodeError:
+        direct = {}
+    vcs = direct.get("vcs_info") or {}
+    if direct.get("url", "").removesuffix(".git") != url:
+        raise PrepareError(f"the installed lookatmyquant did not come from the pinned repository: {direct.get('url')!r}")
+    for field in ("commit_id", "requested_revision"):
+        if vcs.get(field) != commit:
+            raise PrepareError(f"the installed lookatmyquant is at {field} {vcs.get(field)!r}, but {LOCK} pins {commit}")
+
+    site = Path(install["site_dir"]).resolve()
+    package = Path(install["package_dir"]).resolve()
+    if site not in package.parents:
+        raise PrepareError(f"{shown(package)} is not inside the installed wheel at {shown(site)}")
+    records = sorted(site.glob("lookatmyquant-*.dist-info/RECORD"))
+    if not records:
+        raise PrepareError(f"no lookatmyquant RECORD under {shown(site)}; reinstall the locked environment")
+    listed, verified = set(), 0
+    for row in csv.reader(records[0].read_text().splitlines()):
+        if len(row) < 3 or not row[1].startswith("sha256="):
+            continue
+        file = (site / row[0]).resolve()
+        if site not in file.parents:
+            continue
+        if not file.is_file():
+            raise PrepareError(f"missing installed wheel file: {shown(file)}")
+        digest = base64.urlsafe_b64encode(hashlib.sha256(file.read_bytes()).digest()).rstrip(b"=").decode()
+        if digest != row[1].removeprefix("sha256=").rstrip("="):
+            raise PrepareError(f"the installed wheel was edited: {shown(file)}")
+        listed.add(file.relative_to(site).as_posix())
+        verified += 1
+    for rel in hashes:
+        if f"{PACKAGE}/{rel}" not in listed:
+            raise PrepareError(f"the installed wheel does not ship {PACKAGE}/{rel}")
+    return verified, package
+
+
+def file_hashes(base, hashes):
+    """Digest each qualified file beneath `base`, which holds the package directory."""
+    return {rel: hashlib.sha256((Path(base) / PACKAGE / rel).read_bytes()).hexdigest() for rel in hashes}
+
+
+def is_qualified(base, hashes):
+    try:
+        got = file_hashes(base, hashes)
+    except OSError:
+        return False
+    return all(got[rel] == hashes[rel] for rel in hashes)
+
+
+def build(source, staging, hashes):
+    """Copy, patch and compile one candidate tree. Returns nothing; raises on any mismatch."""
+    shutil.copytree(source, staging / PACKAGE,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+    for patch in PATCHES:
+        with open(ROOT / patch, "rb") as handle:
+            done = subprocess.run(["patch", "-p1", "--batch", "--no-backup-if-mismatch"],
+                                  cwd=staging, stdin=handle, capture_output=True, text=True)
+        if done.returncode != 0:
+            detail = " ".join(f"{done.stdout} {done.stderr}".split())
+            raise PrepareError(f"{patch} did not apply: {detail}")
+    strays = sorted(p for p in staging.rglob("*") if p.suffix in {".rej", ".orig"})
+    if strays:
+        raise PrepareError(f"{PATCHES[0]} and {PATCHES[-1]} left rejects: {shown(strays[0])}")
+    done = subprocess.run([str(venv_python()), "-I", "-m", "compileall", "-q", str(staging)],
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        detail = " ".join(f"{done.stdout} {done.stderr}".split())
+        raise PrepareError(f"the built runtime does not compile: {detail}")
+    got = file_hashes(staging, hashes)
+    for rel in hashes:
+        if got[rel] != hashes[rel]:
+            raise PrepareError(f"built {PACKAGE}/{rel} is {got[rel]}, but {PROFILE} expects {hashes[rel]}")
+
+
+def publish(dest, staging, hashes):
+    """Create the destination symlink without ever replacing something already there."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    target = os.path.relpath(staging, dest.parent)
+    try:
+        dest.symlink_to(target)
+    except FileExistsError:
+        if is_qualified(dest, hashes):
+            return False  # a concurrent run published the same profile first
+        raise PrepareError(f"{shown(dest)} appeared with a different runtime; leaving it untouched")
+    return True
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dest", default=None,
+                        help=f"publish here instead of {DEFAULT_DEST} (for tests)")
+    args = parser.parse_args(argv)
+    dest = Path(args.dest).expanduser().absolute() if args.dest else ROOT / DEFAULT_DEST
+
+    staging, kept = None, False
+    try:
+        hashes = expected_hashes()
+        patched_count = len(hashes)
+        install = resolve_install()
+        verified, package = validate_install(install, hashes)
+        # Existing destinations must also contain the package files untouched by either patch.
+        for path in package.rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix not in {".pyc", ".pyo"}:
+                rel = path.relative_to(package).as_posix()
+                if rel not in hashes:
+                    hashes[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        print(f"prepare-runtime: source lookatmyquant {install['version']} @ {pinned_source()[1]} "
+              f"({verified} wheel files verified)")
+
+        if os.path.lexists(dest):
+            if not is_qualified(dest, hashes):
+                raise PrepareError(f"{shown(dest)} holds a different runtime; leave it out of the way to rebuild")
+            print(f"prepare-runtime: already qualified: {shown(dest)} ({shown(dest.resolve())})")
+            print(f"prepare-runtime: {patched_count} profile files match {PROFILE}")
+            return 0
+
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix="runtime.", dir=dest.parent))
+        build(package, staging, hashes)
+        print(f"prepare-runtime: built {shown(staging)}")
+        publish(dest, staging, hashes)
+        kept = os.path.realpath(dest) == os.path.realpath(staging)
+        if not is_qualified(dest, hashes):
+            raise PrepareError(f"{shown(dest)} does not expose the files it was published with")
+        print(f"prepare-runtime: qualified {shown(dest)} ({shown(dest.resolve())})")
+        print(f"prepare-runtime: {patched_count} profile files match {PROFILE}")
+        return 0
+    except (PrepareError, OSError) as exc:
+        sys.stdout.flush()  # keep the failure after the progress line in a redirected log
+        print(f"prepare-runtime: {exc}", file=sys.stderr, flush=True)
+        return 1
+    finally:
+        if staging is not None and not kept:
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

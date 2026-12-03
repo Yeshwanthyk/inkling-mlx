@@ -43,18 +43,14 @@ Historical pins and comparisons include the [64K assembly baseline](https://gith
 
 On the prepared Mac, `bin/serve --low-ram` starts the assembly HTTP endpoint with the qualified MLX runtime. The `.local/qualified-runtime` directory identifies the copy used on this checkout. Plain `bin/serve` uses the Python environment's runtime. The `--tools` command uses the native tool server.
 
-For a fresh checkout, install the locked environment in the next section, then run these commands once. They patch a copy of the pinned package. The second patch limits outstanding GPU work during prefill. The assembly adapter saves the exact live decoder state into a private file.
+After installing the locked environment, run this from the checkout root:
 
 ```sh
-root="$PWD"
-mkdir -p .local
-variant=$(mktemp -d "$root/.local/runtime.XXXXXX")
-package=$(.venv/bin/python -I -c 'import importlib.util as u; from pathlib import Path; print(Path(u.find_spec("runtime_mlx").origin).parent)')
-cp -R "$package" "$variant/runtime_mlx"
-(cd "$variant" && patch -p1 < "$root/results/r2-prefill-experiment.patch" && patch -p1 < "$root/results/r3-pace.patch") &&
-  test ! -e "$root/.local/qualified-runtime" && ln -s "$variant" "$root/.local/qualified-runtime"
+bin/prepare-runtime
 bin/serve --low-ram
 ```
+
+The preparation command verifies the installed wheel, applies both tracked patches to a private copy, and checks the result before publishing it. Re-running it verifies the existing copy. [Runtime profile](results/r3-live-profile.json).
 
 ## Reproduce
 
