@@ -57,7 +57,7 @@ pi --model inkling-local/inkling-mini --thinking medium --tools read,ls,grep,fin
   --no-session -p 'What is 8 times 9? Reply with just the integer.'
 ```
 
-The model list should contain `inkling-mini`, and Pi should answer `72`. For interactive use, drop `--no-session -p` and the test prompt. To verify the tools themselves, ask Pi to run `ls`, use `grep` to find a string in this project, and run `pwd` with `bash`. [Verified calls to all five tools](results/r4-pi-coding-tools.json). If the model is missing from Pi, rerun the registration on the computer running Pi. A connection refusal at port 18080 means the local server or SSH tunnel needs to be started.
+The model list should contain `inkling-mini`, and Pi should answer `72`. For interactive use, drop `--no-session -p` and the test prompt. To verify the tools themselves, ask Pi to run `ls`, use `grep` to find a string in this project, and run `pwd` with `bash`. [Verified calls to all five tools](results/native-pi-coding-tools.json). If the model is missing from Pi, rerun the registration on the computer running Pi. A connection refusal at port 18080 means the local server or SSH tunnel needs to be started.
 
 ### Monitor overlapping Pi requests
 
@@ -117,7 +117,13 @@ Pi’s file and shell tools act on the client’s working directory. With a Wind
 
 ## M4 Pro performance
 
-The table below records the assembly reference on the qualified runtime. The native endpoint uses the same model.
+### Native Pi with tools
+
+On a 24 GB M4 Pro, Pi sent 131,072 fresh tokens with the read tool enabled, medium reasoning and an 8,192-token output allowance. Inkling returned all three passkeys. It then read a new marker from a file in 16.1 seconds and answered a different archive question in 10.6 seconds. Both later turns started with at least 131,008 tokens cached. [Pi turns and individual requests](results/native-pi-tools-131072-s31.json).
+
+The cold prefill took 1,150.6 seconds (113.9 input tokens/s). The complete first answer took 19m 44s, including an intermediate tool call. Generated output ran at 16.3–17.2 tokens/s across the conversation. Model-process physical footprint was 5.80 GB before the trial, peaked at 7.57 GB and ended at 5.83 GB. macOS reported warning memory pressure in 5,426 of 6,020 samples. This single run establishes functional behavior. For comparison, the 4K tool-and-recall trial read 180.4 fresh input tokens/s. [128K receipt](results/native-pi-tools-131072-s31.json), [4K receipt](results/native-pi-tools-4096-s31-reserve.json).
+
+### Assembly reference
 
 Single-user runs on a 24 GiB M4 Pro with macOS 26.6. A fresh document starts with zero cached tokens. The next request asks about a separate middle-of-document fact. First visible text includes thinking time. Peak memory sums simultaneous macOS physical-footprint samples for the model process, HTTP VM, Lima and SSH. Memory uses decimal GB. The matched HTTP runs allow 2,048 generated tokens. The fresh high-effort 64K case used the full allowance and returned the three requested codes. Pi uses an 8,192-token allowance.
 
@@ -157,7 +163,13 @@ The preparation command verifies the installed wheel, applies both tracked patch
 
 ### Keep several long documents on SSD (experimental)
 
-The native endpoint uses separate RAM and file limits by default. To reproduce those limits on the assembly reference, use the command below. It allows 16 decimal MB of retained token IDs, L18 state and in-memory tensor payloads, plus 4 GB of private checkpoint files across up to four entries. The limits cover parked checkpoints. The model, active request, Python objects and macOS file cache consume additional memory.
+On the native endpoint, a 4 GB SSD budget can hold two independent 128K checkpoints or four 64K checkpoints of the measured sizes. Pi clients share the model. The separate 16 MB RAM limit covers retained token IDs, L18 state and short in-memory checkpoints. Model weights, the active request and macOS file caching have their own memory costs.
+
+Choose a smaller SSD budget for a one-off document. For example, `bin/serve --inkling-prefix-disk-mb 1000` can retain one measured 64K checkpoint (818 MB). It skips the 128K checkpoint (1,422 MB), so a subsequent question on that document needs a fresh prefill. `bin/serve --no-prefix-cache` uses zero storage for parked checkpoints. Both options preserve the model, attention window and reasoning settings.
+
+The 128K file contained 1,208 MB of global Q4 attention keys, values and scales, 210 MB of sliding-window state and 3.85 MB of convolution state and headers. On the actual synthetic Pi checkpoint, Zstandard level 3 reduced 1,421,528,372 bytes to 1,231,509,462 bytes (13.37%). Compression took 1.82 s. Decompression and a SHA-256 check against the original took 1.12 s. Three such compressed checkpoints would fit within 4 GB. The live server uses uncompressed safetensors. This offline measurement covers disk size and codec time. [128K byte inventory and codec measurements](results/native-pi-checkpoint-size-131072.json), [4K reproduction](results/native-checkpoint-size-4096.json).
+
+To reproduce the separate RAM and file limits on the assembly reference:
 
 ```sh
 bin/serve --low-ram --inkling-prefix-cache-mb 16 --inkling-prefix-disk-mb 4000

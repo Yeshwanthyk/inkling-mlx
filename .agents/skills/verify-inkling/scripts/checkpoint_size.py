@@ -1,5 +1,6 @@
 """Measure reversible encodings of a real safetensors checkpoint, without storing prompts."""
 import argparse
+from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -58,6 +59,25 @@ def profile(source):
     size = source.tell()
     if not size:
         raise ValueError("cannot measure an empty checkpoint")
+    # Numeric keys in this archive refer to the decoder template. Inventory the
+    # actual tensor shapes so a different model or cache layout remains identifiable.
+    source.seek(0)
+    header_bytes = int.from_bytes(source.read(8), "little")
+    if not 0 < header_bytes <= min(size - 8, 100_000_000):
+        raise ValueError("invalid safetensors header length")
+    tensors = json.loads(source.read(header_bytes))
+    counts, sizes = Counter(), Counter()
+    for key, tensor in tensors.items():
+        if key == "__metadata__":
+            continue
+        shape = tensor["dtype"], tuple(tensor["shape"])
+        start, end = tensor["data_offsets"]
+        counts[shape] += 1
+        sizes[shape] += end - start
+    if sum(sizes.values()) + header_bytes + 8 != size:
+        raise ValueError("tensor payloads do not account for the file size")
+    inventory = [dict(dtype=dtype, shape=shape, count=counts[dtype, shape], bytes=total)
+                 for (dtype, shape), total in sizes.most_common()]
     rows = []
     for level, shuffle in (("-1", False), ("-3", False), ("-3", True)):
         row = measure(source, level, shuffle)
@@ -66,7 +86,8 @@ def profile(source):
         if not row["exact"]:
             raise RuntimeError("decoded archive differs from the original")
         rows.append(row)
-    return dict(original_bytes=size, sha256=digest.hexdigest(), candidates=rows,
+    return dict(original_bytes=size, header_bytes=header_bytes + 8, tensor_groups=inventory,
+                sha256=digest.hexdigest(), candidates=rows,
                 compressor=subprocess.check_output(["zstd", "--version"], text=True, stderr=subprocess.STDOUT).strip())
 
 

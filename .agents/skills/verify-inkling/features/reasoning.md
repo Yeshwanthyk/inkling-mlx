@@ -22,6 +22,8 @@ pi --no-tools --no-mcp --no-session --model inkling-local/inkling-mini --thinkin
 
 Start `bin/serve`, register the standard provider with `bin/install-pi-model`, and choose a fresh output file. The read tool stays enabled from the first message. The verifier sends an exact-length archive, checks three codes, asks Pi to read a random marker from a temporary file, and asks for a different fact from the archive after the tool round trip. It checks the actual tool result, final answers and reused token counts. Use 4,096 tokens for a quick check and 131,072 for a dedicated GPU run. If the native server log is available, add `--server-log PATH` to record its prefill time, output rate and allocator peak.
 
+A Pi turn can issue several HTTP requests. Use `fresh.requests[0]` for cold input length, cache hits and prefill time. The top-level `fresh.wall_s` covers the complete turn, including any tool continuations. Run `.venv/bin/python llm.asm/00-engine/tests/test_pi_tool_usage.py` to replay the 128K run's usage events without loading a model.
+
 ```sh
 .venv/bin/python .agents/skills/verify-inkling/scripts/pi_context.py --read-tool \
   --tokens 4096 --seed 31 --effort medium --out .local/verify-native-tools-4k.json

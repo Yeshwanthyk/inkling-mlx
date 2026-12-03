@@ -1,0 +1,143 @@
+{
+  "passed": true,
+  "effort": "medium",
+  "seed": 31,
+  "tokens": 4096,
+  "pi_version": "1.7.0",
+  "expected": [
+    "355843",
+    "513693",
+    "686312"
+  ],
+  "overhead_tokens": 301,
+  "fresh": {
+    "reply": "355843, 513693, 686312",
+    "finish_reason": "stop",
+    "prompt_tokens": 4096,
+    "cached_tokens": 0,
+    "generated_tokens": 198,
+    "wall_s": 30.522,
+    "requests": [
+      {
+        "prompt_tokens": 4096,
+        "cached_tokens": 0,
+        "generated_tokens": 198,
+        "stop_reason": "stop",
+        "calls": [],
+        "server": {
+          "prefill_s": 22.7,
+          "decode_tokens_per_s": 26.1,
+          "mlx_peak_gb": 6.02
+        }
+      }
+    ],
+    "read_results": [],
+    "correct": true,
+    "server": {
+      "prefill_s": 22.7,
+      "decode_tokens_per_s": 26.1,
+      "mlx_peak_gb": 6.02
+    }
+  },
+  "tool": {
+    "reply": "eea7cc80042c",
+    "finish_reason": "stop",
+    "prompt_tokens": 4379,
+    "cached_tokens": 4032,
+    "generated_tokens": 46,
+    "wall_s": 8.085,
+    "requests": [
+      {
+        "prompt_tokens": 4312,
+        "cached_tokens": 4032,
+        "generated_tokens": 55,
+        "stop_reason": "toolUse",
+        "calls": [
+          "read"
+        ],
+        "server": {
+          "prefill_s": 1.8,
+          "decode_tokens_per_s": 26.1,
+          "mlx_peak_gb": 6.14
+        }
+      },
+      {
+        "prompt_tokens": 4379,
+        "cached_tokens": 4032,
+        "generated_tokens": 46,
+        "stop_reason": "stop",
+        "calls": [],
+        "server": {
+          "prefill_s": 2.1,
+          "decode_tokens_per_s": 25.4,
+          "mlx_peak_gb": 6.14
+        }
+      }
+    ],
+    "read_results": [
+      {
+        "content": [
+          {
+            "type": "text",
+            "text": "eea7cc80042c\n"
+          }
+        ],
+        "structuredContent": "eea7cc80042c\n"
+      }
+    ],
+    "correct": true,
+    "server": {
+      "prefill_s": 2.1,
+      "decode_tokens_per_s": 25.4,
+      "mlx_peak_gb": 6.14
+    }
+  },
+  "follow_up": {
+    "reply": "Sana Iqbal",
+    "finish_reason": "stop",
+    "prompt_tokens": 4449,
+    "cached_tokens": 4032,
+    "generated_tokens": 83,
+    "wall_s": 5.97,
+    "requests": [
+      {
+        "prompt_tokens": 4449,
+        "cached_tokens": 4032,
+        "generated_tokens": 83,
+        "stop_reason": "stop",
+        "calls": [],
+        "server": {
+          "prefill_s": 2.5,
+          "decode_tokens_per_s": 25.7,
+          "mlx_peak_gb": 6.13
+        }
+      }
+    ],
+    "read_results": [],
+    "expected": "Sana Iqbal",
+    "correct": true,
+    "server": {
+      "prefill_s": 2.5,
+      "decode_tokens_per_s": 25.7,
+      "mlx_peak_gb": 6.13
+    }
+  },
+  "fresh_input_tokens_per_s": 180.4,
+  "model": "inkling-mini",
+  "path": "native Pi, read tool enabled for all turns",
+  "memory": {
+    "monitored": "pid",
+    "sample_period_s": 0.2,
+    "samples": 256,
+    "peak_gb": 6.43,
+    "idle_gb": 5.791,
+    "end_gb": 5.885,
+    "worst_pressure": {
+      "level": 1,
+      "name": "normal"
+    },
+    "pressure_samples": {
+      "normal": 256
+    }
+  }
+}

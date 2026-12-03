@@ -1,0 +1,93 @@
+{
+  "original_bytes": 251317163,
+  "header_bytes": 19371,
+  "tensor_groups": [
+    {
+      "dtype": "F16",
+      "shape": [
+        2,
+        8,
+        1280,
+        128
+      ],
+      "count": 40,
+      "bytes": 209715200
+    },
+    {
+      "dtype": "U8",
+      "shape": [
+        2,
+        8,
+        4096,
+        64
+      ],
+      "count": 8,
+      "bytes": 33554432
+    },
+    {
+      "dtype": "F16",
+      "shape": [
+        2,
+        8,
+        4096,
+        4
+      ],
+      "count": 8,
+      "bytes": 4194304
+    },
+    {
+      "dtype": "F32",
+      "shape": [
+        1,
+        3,
+        2304
+      ],
+      "count": 96,
+      "bytes": 2654208
+    },
+    {
+      "dtype": "F32",
+      "shape": [
+        1,
+        3,
+        1024
+      ],
+      "count": 96,
+      "bytes": 1179648
+    }
+  ],
+  "sha256": "726699f94eb3228e9a1bb697009a78d19621c52046dae8670377a397576d3f4b",
+  "candidates": [
+    {
+      "level": "-1",
+      "bit_shuffle": false,
+      "compressed_bytes": 219702518,
+      "encode_s": 0.198,
+      "decode_and_hash_s": 0.196,
+      "exact": true,
+      "saved_percent": 12.58
+    },
+    {
+      "level": "-3",
+      "bit_shuffle": false,
+      "compressed_bytes": 219212828,
+      "encode_s": 0.307,
+      "decode_and_hash_s": 0.195,
+      "exact": true,
+      "saved_percent": 12.77
+    },
+    {
+      "level": "-3",
+      "bit_shuffle": true,
+      "compressed_bytes": 233915726,
+      "encode_s": 1.715,
+      "decode_and_hash_s": 1.883,
+      "exact": true,
+      "saved_percent": 6.92
+    }
+  ],
+  "compressor": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
+  "tokens": 4096,
+  "seed": 31,
+  "source": "isolated synthetic Inkling fixture"
+}

@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "effort": "medium",
+  "pi_version": "1.7.0",
+  "rows": [
+    {
+      "tool": "ls",
+      "called": [
+        "ls"
+      ],
+      "expected": "ledger-95a88add.txt",
+      "reply": "ledger-95a88add.txt",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "grep",
+      "called": [
+        "grep"
+      ],
+      "expected": "release-22474168c4",
+      "reply": "The value after \"Release marker\" is `release-22474168c4` (found in `ledger-95a88add.txt`).",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "find",
+      "called": [
+        "find"
+      ],
+      "expected": "checks-a418564b.log",
+      "reply": "notes/checks-a418564b.log",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "read",
+      "called": [
+        "read"
+      ],
+      "expected": "release-22474168c4",
+      "reply": "release-22474168c4",
+      "tool_returned_value": true,
+      "passed": true
+    },
+    {
+      "tool": "bash",
+      "called": [
+        "bash"
+      ],
+      "expected": "4332",
+      "reply": "4332 bytes",
+      "tool_returned_value": true,
+      "passed": true
+    }
+  ]
+}

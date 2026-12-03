@@ -52,22 +52,25 @@ def ask(args, content, session=None):
     start = time.monotonic()
     proc = subprocess.run(cmd, input=content, cwd=getattr(args, "project", ROOT), text=True, capture_output=True, timeout=2100)
     read_results = []
+    requests = []
     for line in proc.stdout.splitlines():
         event = json.loads(line)
         if event.get("type") == "tool_execution_end" and event.get("toolName") == "read" and not event.get("isError"):
             read_results.append(event.get("result", {}))
         message = event.get("message", {})
         if event.get("type") == "message_end" and message.get("role") == "assistant":
+            usage = message["usage"]
+            request = dict(prompt_tokens=usage["input"] + usage["cacheRead"] + usage["cacheWrite"],
+                           cached_tokens=usage["cacheRead"], generated_tokens=usage["output"])
+            requests.append(dict(**request, stop_reason=message["stopReason"],
+                                 calls=[part["name"] for part in message["content"] if part["type"] == "toolCall"]))
             if read_tool and message["stopReason"] == "toolUse":
                 continue
             if proc.returncode or message.get("thinkingLevel") != args.effort or message["stopReason"] not in ("stop", "length"):
                 raise ValueError(f'Pi exited {proc.returncode} with {message["stopReason"]} at {message.get("thinkingLevel")} effort')
-            usage = message["usage"]
             return dict(reply="".join(part["text"] for part in message["content"] if part["type"] == "text"),
-                        finish_reason=message["stopReason"],
-                        prompt_tokens=usage["input"] + usage["cacheRead"] + usage["cacheWrite"],
-                        cached_tokens=usage["cacheRead"], generated_tokens=usage["output"],
-                        wall_s=round(time.monotonic() - start, 3), **({"read_results": read_results} if read_tool else {}))
+                        finish_reason=message["stopReason"], **request, wall_s=round(time.monotonic() - start, 3),
+                        **({"requests": requests, "read_results": read_results} if read_tool else {}))
     raise RuntimeError(f"Pi returned no final assistant message (exit {proc.returncode})")
 
 
@@ -81,6 +84,34 @@ def archive_document(tok, tokens, seed, pi_marker_tokens):
     if not text.startswith(left) or not text.endswith(right):
         raise ValueError("the tokenizer did not round-trip the fixture")
     return text[len(left):len(text) - len(right) if right else None], expected, overhead
+
+
+def check_native_turns(report, server_log=None):
+    """Score Pi turns against their actual HTTP requests, including intermediate tool calls."""
+    fresh, tool, follow = (report[k] for k in ("fresh", "tool", "follow_up"))
+    tokens = report["tokens"]
+    cold = fresh["requests"][0]
+    report["passed"] = (all(turn["correct"] for turn in (fresh, tool, follow))
+                        and cold["prompt_tokens"] == tokens and cold["cached_tokens"] == 0
+                        and all(req["prompt_tokens"] > tokens and req["cached_tokens"] >= tokens - 97
+                                for turn in (tool, follow) for req in turn["requests"]))
+    if server_log is None:
+        return
+    pattern = re.compile(r"prompt (\d+) tok \(cached (\d+), prefill ([\d.]+)s\) \| gen (\d+) tok "
+                         r"\(([\d.]+) tok/s\).*?\| peak ([\d.]+) GB")
+    rows = list(pattern.finditer(server_log))
+    for turn in (fresh, tool, follow):
+        for request in turn["requests"]:
+            key = tuple(request[k] for k in ("prompt_tokens", "cached_tokens", "generated_tokens"))
+            matches = [m for m in rows if tuple(int(m[i]) for i in (1, 2, 4)) == key]
+            if len(matches) != 1:
+                raise ValueError(f"could not identify unique native request {key} in server log")
+            row, = matches
+            request["server"] = dict(prefill_s=float(row[3]), decode_tokens_per_s=float(row[5]),
+                                     mlx_peak_gb=float(row[6]))
+        turn["server"] = turn["requests"][-1]["server"]
+    fresh_tokens = cold["prompt_tokens"] - cold["cached_tokens"]
+    report["fresh_input_tokens_per_s"] = round(fresh_tokens / cold["server"]["prefill_s"], 1)
 
 
 def wait_for_unload(pid, timeout, directory, turn):
@@ -155,34 +186,22 @@ def main():
             follow.update(expected=name, correct=follow["finish_reason"] == "stop" and follow["reply"].strip(" .\n\t").casefold() == name.casefold())
             if args.idle_server_pid is not None:
                 report["after_follow_up"] = wait_for_unload(args.idle_server_pid, args.idle_wait, Path(directory), "follow")
-        report["passed"] = (fresh["correct"] and fresh["prompt_tokens"] == args.tokens and fresh["cached_tokens"] == 0
-                            and follow["correct"] and follow["prompt_tokens"] > args.tokens
-                            and follow["cached_tokens"] >= args.tokens - 97)
         if args.read_tool:
-            report["passed"] = report["passed"] and tool["correct"] and tool["cached_tokens"] >= args.tokens - 97
+            log_text = None
+            if args.server_log:
+                with args.server_log.open("rb") as server_log:
+                    server_log.seek(log_start)
+                    log_text = server_log.read().decode(errors="replace")
+            check_native_turns(report, log_text)
         else:
+            report["passed"] = (fresh["correct"] and fresh["prompt_tokens"] == args.tokens and fresh["cached_tokens"] == 0
+                                and follow["correct"] and follow["prompt_tokens"] > args.tokens
+                                and follow["cached_tokens"] >= args.tokens - 97)
             replay = report["replay"] = ask(args, content)
             replay["correct"] = replay["finish_reason"] == "stop" and score(replay["reply"], expected)
             report["passed"] = (report["passed"] and replay["correct"] and replay["prompt_tokens"] == args.tokens
                                 and replay["cached_tokens"] >= args.tokens - 97)
-        if args.server_log and args.read_tool:
-            # Match the native server's totals to each completed Pi turn. A tool
-            # invocation adds an intermediate assistant request of its own.
-            pattern = re.compile(r"prompt (\d+) tok \(cached (\d+), prefill ([\d.]+)s\) \| gen (\d+) tok "
-                                 r"\(([\d.]+) tok/s\).*?\| peak ([\d.]+) GB")
-            with args.server_log.open("rb") as server_log:
-                server_log.seek(log_start)
-                rows = list(pattern.finditer(server_log.read().decode(errors="replace")))
-            for client in (fresh, tool, follow):
-                key = (client["prompt_tokens"], client["cached_tokens"], client["generated_tokens"])
-                matches = [m for m in rows if tuple(int(m[i]) for i in (1, 2, 4)) == key]
-                if len(matches) != 1:
-                    raise ValueError(f"could not identify unique native request {key} in server log")
-                row, = matches
-                client["server"] = dict(prefill_s=float(row[3]), decode_tokens_per_s=float(row[5]),
-                                        mlx_peak_gb=float(row[6]))
-            report["fresh_input_tokens_per_s"] = round(fresh["prompt_tokens"] / fresh["server"]["prefill_s"], 1)
-        elif args.server_log:
+        if args.server_log and not args.read_tool:
             with args.server_log.open("rb") as server_log:
                 server_log.seek(log_start)
                 rows = [json.loads(line.removeprefix(b"Inkling ")) for line in server_log if line.startswith(b"Inkling {")]

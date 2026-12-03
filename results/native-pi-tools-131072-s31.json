@@ -1,0 +1,159 @@
+{
+  "passed": true,
+  "effort": "medium",
+  "seed": 31,
+  "tokens": 131072,
+  "pi_version": "1.7.0",
+  "expected": [
+    "355843",
+    "513693",
+    "686312"
+  ],
+  "overhead_tokens": 302,
+  "fresh": {
+    "reply": "355843, 513693, 686312",
+    "finish_reason": "stop",
+    "prompt_tokens": 131448,
+    "cached_tokens": 131008,
+    "generated_tokens": 88,
+    "wall_s": 1183.987,
+    "read_results": [],
+    "correct": true,
+    "server": {
+      "prefill_s": 5.4,
+      "decode_tokens_per_s": 16.4,
+      "mlx_peak_gb": 7.47
+    },
+    "requests": [
+      {
+        "prompt_tokens": 131072,
+        "cached_tokens": 0,
+        "generated_tokens": 360,
+        "stop_reason": "toolUse",
+        "calls": [
+          "read"
+        ],
+        "server": {
+          "prefill_s": 1150.6,
+          "decode_tokens_per_s": 16.3,
+          "mlx_peak_gb": 7.29
+        }
+      },
+      {
+        "prompt_tokens": 131448,
+        "cached_tokens": 131008,
+        "generated_tokens": 88,
+        "stop_reason": "stop",
+        "calls": [],
+        "server": {
+          "prefill_s": 5.4,
+          "decode_tokens_per_s": 16.4,
+          "mlx_peak_gb": 7.47
+        }
+      }
+    ]
+  },
+  "tool": {
+    "reply": "83bac3de7f84",
+    "finish_reason": "stop",
+    "prompt_tokens": 131623,
+    "cached_tokens": 131520,
+    "generated_tokens": 43,
+    "wall_s": 16.146,
+    "read_results": [
+      {
+        "content": [
+          {
+            "type": "text",
+            "text": "83bac3de7f84\n"
+          }
+        ],
+        "structuredContent": "83bac3de7f84\n"
+      }
+    ],
+    "correct": true,
+    "server": {
+      "prefill_s": 1.6,
+      "decode_tokens_per_s": 16.8,
+      "mlx_peak_gb": 7.3
+    },
+    "requests": [
+      {
+        "prompt_tokens": 131554,
+        "cached_tokens": 131008,
+        "generated_tokens": 56,
+        "stop_reason": "toolUse",
+        "calls": [
+          "read"
+        ],
+        "server": {
+          "prefill_s": 8.0,
+          "decode_tokens_per_s": 16.6,
+          "mlx_peak_gb": 7.3
+        }
+      },
+      {
+        "prompt_tokens": 131623,
+        "cached_tokens": 131520,
+        "generated_tokens": 43,
+        "stop_reason": "stop",
+        "calls": [],
+        "server": {
+          "prefill_s": 1.6,
+          "decode_tokens_per_s": 16.8,
+          "mlx_peak_gb": 7.3
+        }
+      }
+    ]
+  },
+  "follow_up": {
+    "reply": "June Alvi",
+    "finish_reason": "stop",
+    "prompt_tokens": 131690,
+    "cached_tokens": 131520,
+    "generated_tokens": 137,
+    "wall_s": 10.647,
+    "read_results": [],
+    "expected": "June Alvi",
+    "correct": true,
+    "server": {
+      "prefill_s": 2.3,
+      "decode_tokens_per_s": 17.2,
+      "mlx_peak_gb": 7.4
+    },
+    "requests": [
+      {
+        "prompt_tokens": 131690,
+        "cached_tokens": 131520,
+        "generated_tokens": 137,
+        "stop_reason": "stop",
+        "calls": [],
+        "server": {
+          "prefill_s": 2.3,
+          "decode_tokens_per_s": 17.2,
+          "mlx_peak_gb": 7.4
+        }
+      }
+    ]
+  },
+  "fresh_input_tokens_per_s": 113.9,
+  "model": "inkling-mini",
+  "path": "native Pi, read tool enabled for all turns",
+  "memory": {
+    "monitored": "pid",
+    "sample_period_s": 0.2,
+    "samples": 6020,
+    "peak_gb": 7.572,
+    "idle_gb": 5.801,
+    "end_gb": 5.829,
+    "worst_pressure": {
+      "level": 2,
+      "name": "warning"
+    },
+    "pressure_samples": {
+      "normal": 594,
+      "warning": 5426
+    }
+  },
+  "verification": "Re-scored this run using its recorded Pi assistant message usage and the native server log. The original verifier exited 1 because it selected the cached continuation of the first Pi turn as the cold request."
+}
