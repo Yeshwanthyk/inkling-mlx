@@ -191,3 +191,9 @@ The combined profile passed both 64K documents. Measured against the original 38
 |---|---:|---:|---:|---:|---:|---:|
 | [medium](results/r3-direct-pace-medium-65536-s31.json) | 8.671 → 7.564 | 153.1 | 20.59 | 441.19 | 6.18 | 65,472 |
 | [high](results/r3-direct-pace-high-65536-s41.json) | 8.642 → 7.521 | 153.0 | 20.45 | 524.73 | 8.85 | 65,472 |
+
+### 131,072 fresh tokens on assembly HTTP
+
+At medium reasoning on seed 31, the 5.4 GB model read 128.1 fresh input tok/s and generated 17.56 tok/s. First visible text took 1,045.35 s (17m 25s) and correctly listed all three passkeys. A different question about the middle of the archive returned June Alvi in 7.40 s. Replaying the first question with an 8,192-token allowance returned the same passkeys in 23.10 s. Both subsequent turns reused 131,008 tokens. There was one 1,421,528,372-byte anonymous checkpoint, zero file fallbacks and no rewrites on follow-up or replay. The service reached 8.280 GB including the VM and relay. The model process peaked at 7.778 GB during the first two requests, and macOS memory pressure stayed normal on all three. This is one fresh 128K document at medium. [HTTP trial, replay and footprint](results/r3-direct-pace-medium-131072-s31.json).
+
+The qualified assembly launcher's file-backed retention budget is 1,536 decimal MB. It is allocated on demand. The stock launcher retains its 1,280 MB budget. The low-RAM profile can be reconstructed by applying two recorded diffs to a copy of the locked wheel. A clean copy reproduced all four recorded runtime source hashes. [Reproduction](README.md#low-ram-runtime).

@@ -15,6 +15,17 @@ runpy.run_module("runtime_mlx.server", run_name="__main__")
 ' "$model" --model-id inkling-mini --port "$port" --host 127.0.0.1 \
         --context 73728 --max-batch 1 --prompt-cache 1 --reasoning-effort high --prefill-chunk 64 "$@"
 fi
+prefix_mb=1280
+if [ "${1:-}" = "--low-ram" ]; then
+    prefix_mb=1536
+    shift
+    profile="$root/.local/qualified-runtime"
+    if [ ! -f "$profile/runtime_mlx/__init__.py" ]; then
+        echo "Prepare .local/qualified-runtime using the Low-RAM runtime steps in README.md." >&2
+        exit 1
+    fi
+    export PYTHONPATH="$profile${PYTHONPATH:+:$PYTHONPATH}"
+fi
 exec "$root/.venv/bin/python" "$root/llm.asm/00-engine/runtime/mlx/serve.py" \
     --model "$model" --model-id inkling-mini --port "$port" --prefill-step 64 \
-    --mlx-cache-mb 0 --inkling-prefix-cache-mb 1280 --inkling-prefix-storage temporary-file "$@"
+    --mlx-cache-mb 0 --inkling-prefix-cache-mb "$prefix_mb" --inkling-prefix-storage temporary-file "$@"
