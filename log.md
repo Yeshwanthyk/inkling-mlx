@@ -227,3 +227,10 @@ Releasing the raw steering-weight dictionary after the packed layers had taken t
 A CPU-only tokenizer screen isolated the macOS heap policy. Three alternating launches per setting imported the deployed adapter and loaded the same model tokenizer, then encoded 16,385 tokens. Stock physical footprint after encoding ranged from 308.6 to 313.3 MB. With Apple's `MallocSpaceEfficient=1` it ranged from 104.9 to 108.3 MB. These figures cover the tokenizer process without model weights. The serving trial applies the option only to the model server and its subprocesses. [Measurements](results/r4-tokenizer-allocator.jsonl), [CPU measurement script](.agents/skills/verify-inkling/scripts/tokenizer_memory.py), [Apple libmalloc](https://github.com/apple-oss-distributions/libmalloc/blob/main/src/malloc.c).
 
 The first whole-service allocator screen reached 6.936 GB at 16K high versus 7.053 GB on the interleaved experiment’s control. Both read 179.1 fresh input tok/s and returned identical visible answers and reasoning-token counts. This qualified the policy for repeated and longer trials. [16K allocator](results/r4-malloc1-high-16384-s21.json), [control](results/r4-pace4-high-16384-s21.json).
+
+At 4,096 fresh tokens, five pairs alternated the order of stock and space-efficient model-server launches. Every session restarted the model, warmed it with a short request, then sent the same medium-effort document and a different follow-up. All ten runs passed recall, output matching, cache-hit, throughput and pressure checks. These are full HTTP conversations at batch one on AC power.
+
+| Server heap | Runs | Whole-service peak GB, median (range) | Fresh input tok/s, median (range) |
+|---|---:|---:|---:|
+| [malloc-default](results/r4-malloc-default-rep1-medium-4096-s11.json) | 5 | 6.928 (6.898–6.943) | 186.8 (186.8–187.0) |
+| [malloc1](results/r4-malloc1-rep1-medium-4096-s11.json) | 5 | 6.734 (6.730–6.758) | 186.6 (185.5–186.9) |
