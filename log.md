@@ -234,3 +234,5 @@ At 4,096 fresh tokens, five pairs alternated the order of stock and space-effici
 |---|---:|---:|---:|
 | [malloc-default](results/r4-malloc-default-rep1-medium-4096-s11.json) | 5 | 6.928 (6.898–6.943) | 186.8 (186.8–187.0) |
 | [malloc1](results/r4-malloc1-rep1-medium-4096-s11.json) | 5 | 6.734 (6.730–6.758) | 186.6 (185.5–186.9) |
+
+At 65,536 tokens and medium reasoning, the space-efficient server heap reduced whole-service peak from 7.564 to 7.286 GB. After the follow-up the service used 6.171 GB, down from 6.431 GB. Fresh prefill ran at 149.6 versus 153.1 tokens/s. Both runs returned the same two answers, generated the same number of tokens, and reused 65,472 tokens on the follow-up. This is one pair on seed 31. [New allocator](results/r4-malloc1-medium-65536-s31.json), [release control](results/r3-direct-pace-medium-65536-s31.json).
