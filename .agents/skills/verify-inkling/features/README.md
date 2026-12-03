@@ -9,4 +9,4 @@ Use the [launch and doctor](../SKILL.md) from the checkout root with one inferen
 | [Prompt cache edits](cache.md) | Retry, append, edit, switch branches | Correct visible answers and exact cache hit counts |
 | [Reasoning](reasoning.md) | Fixed questions at medium and high, Pi chat and five native Pi coding tools | Exact answers, finish reasons and correct results from real tool calls |
 
-The API verifier covers batch-one plain-text chat. Pi tool execution uses a separate server mode.
+The native endpoint supports both document chat and Pi tools. The [same-session check](reasoning.md#native-pi-document-and-tools) verifies both together. Use the assembly transport for the historical plain-chat baseline.

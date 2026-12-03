@@ -18,13 +18,24 @@ pi --no-tools --no-mcp --no-session --model inkling-local/inkling-mini --thinkin
 
 **Gotchas.** The historical 16-token thinking cap changes answers. The server reserves at most 64 tokens near the end of the caller’s output budget for a visible answer. Identical answers on five examples only establish parity on those examples.
 
-For a coding-agent check, launch `bin/serve --tools` as the only server, then run `python3 .agents/skills/verify-inkling/scripts/pi_read.py --out .local/verify-pi-read.json`. The verifier creates a new marker in a temporary file and asks Pi to read it. A pass requires a real read-tool invocation, the marker in the tool response and the marker in the final answer. The temporary directory is removed after the drive.
+## Native Pi document and tools
 
-For a long real Pi document, launch the assembly service and prepare the dedicated Pi configuration with `bin/install-pi-model --long-chat`. Run the command below with a fresh seed on a server that has not seen that document. It calibrates the installed Pi client's system-message overhead, streams the prompt over stdin and checks the exact input length and strict ordered recall on a fresh request and replay. A second Pi invocation resumes the same temporary session, asks about a different fact in the middle, and must report reuse of the document. The output records public answers, cached tokens and wall time through the CLI.
+Start `bin/serve`, register the standard provider with `bin/install-pi-model`, and choose a fresh output file. The read tool stays enabled from the first message. The verifier sends an exact-length archive, checks three codes, asks Pi to read a random marker from a temporary file, and asks for a different fact from the archive after the tool round trip. It checks the actual tool result, final answers and reused token counts. Use 4,096 tokens for a quick check and 131,072 for a dedicated GPU run. If the native server log is available, add `--server-log PATH` to record its prefill time, output rate and allocator peak.
+
+```sh
+.venv/bin/python .agents/skills/verify-inkling/scripts/pi_context.py --read-tool \
+  --tokens 4096 --seed 31 --effort medium --out .local/verify-native-tools-4k.json
+```
+
+For a coding-agent check, launch `bin/serve` as the only server, then run `python3 .agents/skills/verify-inkling/scripts/pi_read.py --out .local/verify-pi-read.json`. The verifier creates a new marker in a temporary file and asks Pi to read it. A pass requires a real read-tool invocation, the marker in the tool response and the marker in the final answer. The temporary directory is removed after the drive.
+
+## Assembly reference
+
+For the historical reference, launch the assembly service. The legacy isolated profile is available via `bin/install-pi-model --long-chat`. Run the command below with a fresh seed on a server that has not seen that document. It calibrates the installed Pi client's system-message overhead, streams the prompt over stdin and checks the exact input length and strict ordered recall on a fresh request and replay. A second Pi invocation resumes the same temporary session, asks about a different fact in the middle, and must report reuse of the document. The output records public answers, cached tokens and wall time through the CLI.
 
 ```sh
 .venv/bin/python .agents/skills/verify-inkling/scripts/pi_context.py \
-  --tokens 131072 --seed 31 --effort medium --server-log .local/local.log --out .local/verify-pi-128k.json
+  --tokens 131072 --seed 31 --effort medium --agent-dir .local/pi-long --server-log .local/local.log --out .local/verify-pi-128k.json
 ```
 
 Use the stdout/stderr log of the current manual assembly server for `--server-log`. For example, start it with `bin/serve --low-ram > .local/local.log 2>&1`. Keep other requests off that server during the check. The verifier compares Pi and server token counts, checks all three requests asked for 8,192 output tokens, and checks file fallbacks stayed at zero.
@@ -37,7 +48,7 @@ Run the CPU budget check first after a Pi upgrade or window change. It sends the
 
 Pi 1.7.0 estimates fresh input before the model reports usage. On this 131,072-token archive, both 139,264 and 163,840 estimate windows caused Pi to request only one output token. The dedicated profile uses 180,224, a 31-minute idle timeout and a 4,096-token compaction reserve. To reproduce the earlier failure offline, add `--window 139264` to the CPU check. A different document can have a different ratio of characters to Inkling tokens. [Pi output budget](https://github.com/earendil-works/pi/blob/main/packages/ai/src/api/simple-options.ts), [network settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md#network-and-retries).
 
-To measure Pi and whole-service memory in one run, stop the manual listener you own and use the isolated trial. It launches one MLX server behind the original assembly HTTP binary, prepares a temporary Pi configuration for its port, and samples the Mac processes throughout the conversation. It checks the exact document, all three answers, full reply budgets, file-backed hits, no extra checkpoint write, normal pressure and at least 100 fresh input tokens/s. It releases its server and temp directory after collecting the counters. Reuse the pinned long-chat settings by running `bin/install-pi-model --long-chat` before the first trial.
+To measure Pi and whole-service memory in one run, stop the manual listener you own and use the isolated trial. It launches one MLX server behind the original assembly HTTP binary, prepares a temporary Pi configuration for its port, and samples the Mac processes throughout the conversation. It checks the exact document, all three answers, full reply budgets, file-backed hits, no extra checkpoint write, normal pressure and at least 100 fresh input tokens/s. It releases its server and temp directory after collecting the counters. The trial creates a temporary Pi configuration using the normally registered Inkling provider.
 
 ```sh
 PYTHONPATH="$PWD/.local/qualified-runtime" .venv/bin/python .agents/skills/verify-inkling/scripts/pi_trial.py \

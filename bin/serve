@@ -4,29 +4,46 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 model=${INKLING_WEIGHTS:-"$root/models/inkling-5.4"}
 port=${INKLING_PORT:-18080}
 # Free the model between chats after this many quiet seconds. Empty keeps it resident.
+# The native tool server keeps the model resident; this applies to assembly modes.
 idle=${INKLING_IDLE_SECONDS:-}
-export LAMQ_GLOBAL_KV=${LAMQ_GLOBAL_KV:-q4}
-export LAMQ_SPLIT_CACHE_MB=${LAMQ_SPLIT_CACHE_MB:-256}
-if [ "${1:-}" = "--tools" ]; then
-    shift
-    if [ -n "$idle" ]; then
-        echo "INKLING_IDLE_SECONDS applies to the assembly endpoint; --tools keeps the model resident." >&2
-        exit 1
-    fi
-    # Use the author's native OpenAI tool protocol with one resident MLX model.
-    exec "$root/.venv/bin/python" "$root/llm.asm/00-engine/runtime/mlx/tools_server.py" "$model" --model-id inkling-mini --port "$port" --host 127.0.0.1 \
-        --context 73728 --max-batch 1 --prompt-cache 1 --reasoning-effort high --prefill-chunk 64 "$@"
-fi
-prefix_mb=1280
-if [ "${1:-}" = "--low-ram" ]; then
-    prefix_mb=1536
-    shift
-    profile="$root/.local/qualified-runtime"
+export LAMQ_GLOBAL_KV="${LAMQ_GLOBAL_KV:-q4}"
+export LAMQ_SPLIT_CACHE_MB="${LAMQ_SPLIT_CACHE_MB:-256}"
+
+profile="$root/.local/qualified-runtime"
+use_profile() {
     if [ ! -f "$profile/runtime_mlx/__init__.py" ]; then
-        echo "Prepare .local/qualified-runtime using the Low-RAM runtime steps in README.md." >&2
+        echo "Prepare .local/qualified-runtime with: $root/bin/prepare-runtime" >&2
         exit 1
     fi
     export PYTHONPATH="$profile${PYTHONPATH:+:$PYTHONPATH}"
+}
+
+mode=native
+case "${1:-}" in
+    --tools) shift ;;
+    --low-ram) mode=low-ram; shift ;;
+    --assembly) mode=assembly; shift ;;
+esac
+
+if [ "$mode" = native ]; then
+    if [ -n "$idle" ]; then
+        echo "INKLING_IDLE_SECONDS applies to the assembly endpoint; the native tool server keeps the model resident." >&2
+        exit 1
+    fi
+    use_profile
+    # One resident native model, Pi's long-chat estimate window, and exact
+    # checkpoints written from the serial decoder into bounded private files.
+    exec "$root/.venv/bin/python" "$root/llm.asm/00-engine/runtime/mlx/tools_server.py" "$model" \
+        --model-id inkling-mini --port "$port" --host 127.0.0.1 \
+        --context 180224 --max-batch 1 --reasoning-effort high --prefill-chunk 64 "$@"
+fi
+
+if [ "$mode" = low-ram ]; then
+    prefix_mb=1536
+    use_profile
+else
+    # Historical unqualified assembly command, kept for comparison.
+    prefix_mb=1280
 fi
 if [ -n "$idle" ]; then
     set -- --inkling-idle-seconds "$idle" "$@"

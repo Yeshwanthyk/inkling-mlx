@@ -18,7 +18,7 @@ def write_json(path, data):
 agent = Path(os.environ.get("PI_CODING_AGENT_DIR", Path.home() / ".pi/agent")).expanduser()
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--long-chat", action="store_true",
-                    help="prepare a separate project-local Pi directory for the long-context assembly server")
+                    help="update the old project-local profile for existing sessions and assembly comparisons")
 args = parser.parse_args()
 if args.long_chat:
     agent = Path(__file__).resolve().parents[1] / ".local/pi-long"
@@ -28,16 +28,11 @@ config = json.loads(target.read_text()) if target.exists() else {}
 provider = {
     "baseUrl": "http://127.0.0.1:18080/v1", "api": "openai-completions", "apiKey": "local",
     "models": [{"id": "inkling-mini", "name": "Inkling Mini (local MLX)", "input": ["text"],
-                "reasoning": True, "contextWindow": 73728, "maxTokens": 8192,
+                "reasoning": True, "contextWindow": 180224, "maxTokens": 8192,
                 "thinkingLevelMap": {"off": "none", "medium": "medium", "high": "high"},
                 "samplingParams": {"temperature": 0},
                 "compat": {"maxTokensField": "max_tokens", "supportsDeveloperRole": False,
                            "supportsStore": False}}]}
-if args.long_chat:
-    # Pi estimates a new prompt from its character count before the tokenizer reports usage.
-    # The 128K archive needs headroom for that estimate and an 8192-token response.
-    provider["models"][0]["contextWindow"] = 180224
-
 providers = config.setdefault("providers", {})
 # Upgrade the exact profile installed by the first release. An edited local
 # provider belongs to the user and must keep its custom settings.
@@ -50,11 +45,10 @@ prior_model = previous["models"][0]
 prior_model.pop("thinkingLevelMap")
 prior_model.update(reasoning=False, contextWindow=32768)
 known_profiles = [provider, previous, interim, window64]
-if args.long_chat:
-    for old_window in (139264, 163840):
-        old_profile = deepcopy(provider)
-        old_profile["models"][0]["contextWindow"] = old_window
-        known_profiles.append(old_profile)
+for old_window in (73728, 139264, 163840):
+    old_profile = deepcopy(provider)
+    old_profile["models"][0]["contextWindow"] = old_window
+    known_profiles.append(old_profile)
 if "inkling-local" in providers and providers["inkling-local"] not in known_profiles:
     raise SystemExit("An inkling-local provider with a different configuration already exists.")
 if providers.get("inkling-local") != provider:

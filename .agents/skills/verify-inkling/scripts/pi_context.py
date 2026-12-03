@@ -1,6 +1,9 @@
 """Send an exact-length document through the installed Pi CLI and replay it on the same server."""
 import argparse
 import json
+import os
+import re
+import secrets
 from pathlib import Path
 import runpy
 import subprocess
@@ -15,7 +18,7 @@ from bench_mlx_http import middle_fact
 from recall_fixture import load_tokenizer, make_case, score
 
 
-DEFAULT_AGENT_DIR = ROOT / ".local/pi-long"
+DEFAULT_AGENT_DIR = Path(os.environ.get("PI_CODING_AGENT_DIR", Path.home() / ".pi/agent")).expanduser()
 MARKER = "Reply with just the integer 7."
 
 
@@ -27,13 +30,16 @@ def configure_trial_agent(directory, url, window=None):
         model["contextWindow"] = window
     provider["baseUrl"] = url + "/v1"
     (directory / "models.json").write_text(json.dumps({"providers": {"inkling-local": provider}}))
-    (directory / "settings.json").write_bytes((DEFAULT_AGENT_DIR / "settings.json").read_bytes())
+    # Assembly comparisons can take over 15 minutes before returning an HTTP body.
+    (directory / "settings.json").write_text(json.dumps({
+        "httpIdleTimeoutMs": 1_860_000, "compaction": {"reserveTokens": 4096}
+    }))
     return model["contextWindow"]
 
 
-def pi_command(effort, agent_dir, session=None):
+def pi_command(effort, agent_dir, session=None, read_tool=False):
     cmd = ["pi", "--offline", "--agent-dir", str(agent_dir), "--no-context-files",
-           "--no-tools", "--no-mcp", "--no-extensions", "--no-skills", "--mode", "json",
+           *(["--tools", "read"] if read_tool else ["--no-tools"]), "--no-mcp", "--no-extensions", "--no-skills", "--mode", "json",
            "--thinking", effort, "--model", "inkling-local/inkling-mini",
            "--system-prompt", "Use the supplied archive to answer the question."]
     cmd.extend(["--session", str(session)] if session else ["--no-session"])
@@ -41,20 +47,26 @@ def pi_command(effort, agent_dir, session=None):
 
 
 def ask(args, content, session=None):
-    cmd = pi_command(args.effort, args.agent_dir, session)
+    read_tool = getattr(args, "read_tool", False)
+    cmd = pi_command(args.effort, args.agent_dir, session, read_tool)
     start = time.monotonic()
-    proc = subprocess.run(cmd, input=content, cwd=ROOT, text=True, capture_output=True, timeout=2100)
+    proc = subprocess.run(cmd, input=content, cwd=getattr(args, "project", ROOT), text=True, capture_output=True, timeout=2100)
+    read_results = []
     for line in proc.stdout.splitlines():
         event = json.loads(line)
+        if event.get("type") == "tool_execution_end" and event.get("toolName") == "read" and not event.get("isError"):
+            read_results.append(event.get("result", {}))
         message = event.get("message", {})
         if event.get("type") == "message_end" and message.get("role") == "assistant":
+            if read_tool and message["stopReason"] == "toolUse":
+                continue
             if proc.returncode or message["stopReason"] != "stop" or message.get("thinkingLevel") != args.effort:
                 raise ValueError(f'Pi exited {proc.returncode} with {message["stopReason"]} at {message.get("thinkingLevel")} effort')
             usage = message["usage"]
             return dict(reply="".join(part["text"] for part in message["content"] if part["type"] == "text"),
                         prompt_tokens=usage["input"] + usage["cacheRead"] + usage["cacheWrite"],
                         cached_tokens=usage["cacheRead"], generated_tokens=usage["output"],
-                        wall_s=round(time.monotonic() - start, 3))
+                        wall_s=round(time.monotonic() - start, 3), **({"read_results": read_results} if read_tool else {}))
     raise RuntimeError(f"Pi returned no final assistant message (exit {proc.returncode})")
 
 
@@ -101,43 +113,75 @@ def main():
     ap.add_argument("--effort", choices=("medium", "high"), required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--agent-dir", type=Path, default=DEFAULT_AGENT_DIR, help="Pi configuration for this trial")
-    ap.add_argument("--server-log", type=Path, help="cross-check actual output budgets in the assembly adapter log")
+    ap.add_argument("--read-tool", action="store_true", help="exercise native Pi read and then resume the document in one session")
+    ap.add_argument("--server-log", type=Path, help="cross-check usage and prefill time against the serving log")
     ap.add_argument("--idle-server-pid", type=int, help="observe removal of model weights after both document turns")
     ap.add_argument("--idle-wait", type=int, default=60, help="maximum seconds to observe each unload")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     if args.idle_server_pid is not None and (args.idle_server_pid <= 0 or args.idle_wait <= 0):
         ap.error("idle measurements require a positive server PID and timeout")
+    if args.read_tool and args.idle_server_pid:
+        ap.error("--read-tool uses the native endpoint")
     if args.out.exists():
         ap.error("choose a fresh output filename")
     if not (args.agent_dir / "models.json").is_file():
-        ap.error("run bin/install-pi-model --long-chat first")
+        ap.error("run bin/install-pi-model first")
     report = dict(passed=False, effort=args.effort, seed=args.seed, tokens=args.tokens,
                   pi_version=subprocess.check_output(["pi", "--version"], text=True).strip())
     try:
         log_start = args.server_log.stat().st_size if args.server_log else None
         tok = load_tokenizer(ROOT / "models/inkling-5.4")
         # Pi's system message and current directory can change the request length.
-        calibration = ask(args, MARKER)
-        content, expected, extra = archive_document(tok, args.tokens, args.seed, calibration["prompt_tokens"])
-        report.update(expected=expected, overhead_tokens=extra)
         with tempfile.TemporaryDirectory(prefix="inkling-pi-context-") as directory:
+            if args.read_tool:
+                args.project = Path(directory)
             session = Path(directory) / "chat.jsonl"
+            calibration = ask(args, MARKER)
+            content, expected, extra = archive_document(tok, args.tokens, args.seed, calibration["prompt_tokens"])
+            report.update(expected=expected, overhead_tokens=extra)
             fresh = report["fresh"] = ask(args, content, session)
             fresh["correct"] = score(fresh["reply"], expected)
             if args.idle_server_pid is not None:
                 report["after_fresh"] = wait_for_unload(args.idle_server_pid, args.idle_wait, Path(directory), "fresh")
+            if args.read_tool:
+                marker = secrets.token_hex(6)
+                (args.project / "marker.txt").write_text(marker + "\n")
+                tool = report["tool"] = ask(args, "Use the read tool on marker.txt. Reply with its exact contents.", session)
+                tool["correct"] = marker == tool["reply"].strip() and marker in json.dumps(tool["read_results"])
             question, name = middle_fact(content)
             follow = report["follow_up"] = ask(args, question, session)
             follow.update(expected=name, correct=follow["reply"].strip(" .\n\t").casefold() == name.casefold())
             if args.idle_server_pid is not None:
                 report["after_follow_up"] = wait_for_unload(args.idle_server_pid, args.idle_wait, Path(directory), "follow")
-        replay = report["replay"] = ask(args, content)
-        replay["correct"] = score(replay["reply"], expected)
-        report["passed"] = (all(row["correct"] and row["prompt_tokens"] == args.tokens for row in (fresh, replay))
-                            and fresh["cached_tokens"] == 0 and follow["correct"] and follow["prompt_tokens"] > args.tokens
-                            and min(follow["cached_tokens"], replay["cached_tokens"]) >= args.tokens - 97)
-        if args.server_log:
+        report["passed"] = (fresh["correct"] and fresh["prompt_tokens"] == args.tokens and fresh["cached_tokens"] == 0
+                            and follow["correct"] and follow["prompt_tokens"] > args.tokens
+                            and follow["cached_tokens"] >= args.tokens - 97)
+        if args.read_tool:
+            report["passed"] = report["passed"] and tool["correct"] and tool["cached_tokens"] >= args.tokens - 97
+        else:
+            replay = report["replay"] = ask(args, content)
+            replay["correct"] = score(replay["reply"], expected)
+            report["passed"] = (report["passed"] and replay["correct"] and replay["prompt_tokens"] == args.tokens
+                                and replay["cached_tokens"] >= args.tokens - 97)
+        if args.server_log and args.read_tool:
+            # Match the native server's totals to each completed Pi turn. A tool
+            # invocation adds an intermediate assistant request of its own.
+            pattern = re.compile(r"prompt (\d+) tok \(cached (\d+), prefill ([\d.]+)s\) \| gen (\d+) tok "
+                                 r"\(([\d.]+) tok/s\).*?\| peak ([\d.]+) GB")
+            with args.server_log.open("rb") as server_log:
+                server_log.seek(log_start)
+                rows = list(pattern.finditer(server_log.read().decode(errors="replace")))
+            for client in (fresh, tool, follow):
+                key = (client["prompt_tokens"], client["cached_tokens"], client["generated_tokens"])
+                matches = [m for m in rows if tuple(int(m[i]) for i in (1, 2, 4)) == key]
+                if len(matches) != 1:
+                    raise ValueError(f"could not identify unique native request {key} in server log")
+                row, = matches
+                client["server"] = dict(prefill_s=float(row[3]), decode_tokens_per_s=float(row[5]),
+                                        mlx_peak_gb=float(row[6]))
+            report["fresh_input_tokens_per_s"] = round(fresh["prompt_tokens"] / fresh["server"]["prefill_s"], 1)
+        elif args.server_log:
             with args.server_log.open("rb") as server_log:
                 server_log.seek(log_start)
                 rows = [json.loads(line.removeprefix(b"Inkling ")) for line in server_log if line.startswith(b"Inkling {")]

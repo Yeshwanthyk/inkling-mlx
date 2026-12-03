@@ -1,13 +1,15 @@
 ---
 name: verify-inkling
-description: Launch the local Inkling assembly API on Apple Silicon and verify long-context recall, reasoning, cache reuse, input throughput and macOS physical footprint during RAM tuning.
+description: Drive the native Inkling Pi server and the assembly reference on Apple Silicon and verify long-context recall, reasoning, cache reuse, input throughput and macOS physical footprint during RAM tuning.
 ---
 
 # Verify Inkling
 
 ## Launch
 
-From the checkout root, prepare the pinned environment, model and Lima guest using the [project README](../../../README.md). Run one model on this Mac at a time. An interactive listener and a benchmark listener each load a full checkpoint. Use a fresh filename for each run.
+For Pi, follow the [project README](../../../README.md) and launch `bin/serve`. Confirm `/health` is idle before reserving the GPU for a long test. The [same-session native Pi check](features/reasoning.md#native-pi-document-and-tools) covers a document, an actual tool call and a cached follow-up.
+
+For the assembly performance baseline, also prepare the Lima guest. Run one model on this Mac at a time. An interactive listener and a benchmark listener each load a full checkpoint. Use a fresh filename for each run.
 
 ```sh
 .venv/bin/python .agents/skills/verify-inkling/scripts/trial.py --tokens 16384 --seed 21 --effort high --step 64 --service-memory --out .local/verify-16k-high.json
@@ -15,9 +17,11 @@ From the checkout root, prepare the pinned environment, model and Lima guest usi
 
 To measure the qualified low-RAM profile, prefix the driver command with `PYTHONPATH="$PWD/.local/qualified-runtime"`. It records the active source hashes. Run `bin/serve --low-ram` for a manual session on the same profile.
 
-The driver starts the real NASM HTTP server and native Metal peer on an available loopback port. It checks the advertised model and completes a warm-up chat before measuring the fresh document. For a manual session, run `bin/serve` in a terminal. A valid `serve.py` invocation starts a foreground server. Use `serve.py --help` to inspect flags and the isolated trial driver to test startup during a dedicated GPU window.
+The driver starts the real NASM HTTP server and native Metal peer on an available loopback port. It checks the advertised model and completes a warm-up chat before measuring the fresh document. For a manual assembly session, run `bin/serve --low-ram` in a terminal. A valid `serve.py` invocation starts a foreground server. Use `serve.py --help` to inspect flags and the isolated trial driver to test startup during a dedicated GPU window.
 
 ## Doctor
+
+For native Pi, check the model ID and queue at `/v1/models` and `/health`. The assembly reference additionally requires the built executable and guest below.
 
 ```sh
 test -f models/inkling-5.4/manifest.json

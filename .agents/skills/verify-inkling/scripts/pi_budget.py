@@ -21,18 +21,20 @@ class RequestRecorder(BaseHTTPRequestHandler):
         pass
 
 
-def capture(server, agent_dir, tokenizer, effort, prompt):
+def capture(server, agent_dir, tokenizer, effort, prompt, read_tool=False):
     server.requests.clear()
-    subprocess.run(pi_command(effort, agent_dir), input=prompt, cwd=ROOT, text=True,
+    subprocess.run(pi_command(effort, agent_dir, read_tool=read_tool), input=prompt, cwd=ROOT, text=True,
                    capture_output=True, timeout=30)
     if len(server.requests) != 1:
         raise RuntimeError(f"expected one local Pi request, captured {len(server.requests)}")
     body, = server.requests
+    if read_tool and [tool["function"]["name"] for tool in body.get("tools", [])] != ["read"]:
+        raise RuntimeError("Pi did not send the requested read tool")
     for message in body["messages"]:
         if isinstance(message["content"], list):
             message["content"] = "".join(block["text"] for block in message["content"])
     rendered = tokenizer.apply_chat_template(body["messages"], tokenize=False, add_generation_prompt=True,
-                                            reasoning_effort=body["reasoning_effort"])
+                                            reasoning_effort=body["reasoning_effort"], tools=body.get("tools"))
     return dict(prompt_tokens=len(tokenizer.encode(rendered, add_special_tokens=False)),
                 max_tokens=body["max_tokens"], effort=body["reasoning_effort"])
 
@@ -42,6 +44,7 @@ def main():
     ap.add_argument("--tokens", required=True, type=int)
     ap.add_argument("--seed", required=True, type=int)
     ap.add_argument("--effort", required=True, choices=("medium", "high"))
+    ap.add_argument("--read-tool", action="store_true", help="include Pi read tool in token and completion budget checks")
     ap.add_argument("--window", type=int, help="test a candidate Pi window in a temporary agent directory")
     args = ap.parse_args()
     tok = load_tokenizer(ROOT / "models/inkling-5.4")
@@ -52,9 +55,9 @@ def main():
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            marker = capture(server, agent, tok, args.effort, MARKER)
+            marker = capture(server, agent, tok, args.effort, MARKER, args.read_tool)
             content, _, _ = archive_document(tok, args.tokens, args.seed, marker["prompt_tokens"])
-            fresh = capture(server, agent, tok, args.effort, content)
+            fresh = capture(server, agent, tok, args.effort, content, args.read_tool)
         finally:
             server.shutdown()
             thread.join()
