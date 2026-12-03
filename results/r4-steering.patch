@@ -1,0 +1,4 @@
+--- a/runtime_mlx/inkling/model.py
++++ b/runtime_mlx/inkling/model.py
+@@ -2081,0 +2082 @@
++        del self.st  # The packed inference layers now own their converted weights.

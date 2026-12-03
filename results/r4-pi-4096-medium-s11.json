@@ -1,0 +1,145 @@
+{
+  "passed": true,
+  "tokens": 4096,
+  "seed": 11,
+  "effort": "medium",
+  "window": 180224,
+  "prefix_mb": 1024,
+  "step": 64,
+  "allocator_mb": 0,
+  "global_kv": "q4",
+  "runtime_sha256": {
+    "inkling/model.py": "19d0131ec2a7354bb33420ee5036f613823591f7151439fe7a04ed18c16a6e6b",
+    "inkling/generate.py": "02cc4856b3c5d04d273e0764223c21297316f857b18b6c2fa07450f8dd948491",
+    "inkling/fast_kernels.py": "67ad7d1856604d79ea17281c5468252fdc76cf1caa58c6c3109443eff90c6d7b",
+    "inkling/batch.py": "eef8504ff364d11616e41141f9c4b6cc94c9f5d9edcdce8beb57869ef9ee046f"
+  },
+  "source_sha256": {
+    "bin/serve": "40013728f98c1cb201e55fb07ba8131e9bc8819f26cd630dd4a734a56b758625",
+    "llm.asm/00-engine/runtime/mlx/serve.py": "2f2a4cea8d4cd2549128c5f26b3d4bf6a4e4cc3671ef6630eb03bc0478be3be3",
+    "llm.asm/00-engine/runtime/mlx/adapter.py": "c19491b86b9daac9d0de9f42810a4602e34e740ca076aea242f3a37de2332b46",
+    "llm.asm/00-engine/runtime/mlx/inkling_cache.py": "ffbc1950b07b7fbbfedfb33794cf40365622aeb8a69d3774ab70519c19b3b019",
+    "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long": "d6bffefc0261887eece45ac690858322a829168f386919b9143ed6aab8f92f11"
+  },
+  "model_manifest_sha256": "d4df32221d66121324e03aad06d72a67bed185df317920bf55368a899e46d6c0",
+  "conversation": {
+    "passed": true,
+    "effort": "medium",
+    "seed": 11,
+    "tokens": 4096,
+    "pi_version": "1.7.0",
+    "expected": [
+      "952505",
+      "626892",
+      "116663"
+    ],
+    "overhead_tokens": 38,
+    "fresh": {
+      "reply": "952505, 626892, 116663",
+      "prompt_tokens": 4096,
+      "cached_tokens": 0,
+      "generated_tokens": 167,
+      "wall_s": 29.416,
+      "correct": true,
+      "server": {
+        "prompt_s": 22.802,
+        "decode_tok_s": 25.89,
+        "thinking_tokens": 151,
+        "requested_output_tokens": 8192,
+        "checkpoint_file_fallbacks": 0
+      }
+    },
+    "follow_up": {
+      "reply": "Ines Park",
+      "prompt_tokens": 4134,
+      "cached_tokens": 4032,
+      "generated_tokens": 82,
+      "wall_s": 4.079,
+      "expected": "Ines Park",
+      "correct": true,
+      "server": {
+        "prompt_s": 0.7174,
+        "decode_tok_s": 25.66,
+        "thinking_tokens": 74,
+        "requested_output_tokens": 8192,
+        "checkpoint_file_fallbacks": 0
+      }
+    },
+    "replay": {
+      "reply": "952505, 626892, 116663",
+      "prompt_tokens": 4096,
+      "cached_tokens": 4032,
+      "generated_tokens": 167,
+      "wall_s": 7.014,
+      "correct": true,
+      "server": {
+        "prompt_s": 0.4076,
+        "decode_tok_s": 25.91,
+        "thinking_tokens": 151,
+        "requested_output_tokens": 8192,
+        "checkpoint_file_fallbacks": 0
+      }
+    }
+  },
+  "model_memory": {
+    "idle_gb": 5.885,
+    "end_gb": 5.936,
+    "peak_gb": 6.602,
+    "worst_pressure": {
+      "level": 1,
+      "name": "normal"
+    },
+    "pressure_samples": {
+      "normal": 228
+    },
+    "samples": 228
+  },
+  "fresh_input_tok_s": 179.6333654942549,
+  "checkpoints": [
+    {
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 251317163,
+      "checkpoint_bytes_written": 251317163,
+      "checkpoint_file_fallbacks": 0
+    },
+    {
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 251317163,
+      "checkpoint_bytes_written": 251317163,
+      "checkpoint_file_fallbacks": 0
+    },
+    {
+      "prefix_storage": "temporary-file",
+      "retained_file_bytes": 251317163,
+      "checkpoint_bytes_written": 251317163,
+      "checkpoint_file_fallbacks": 0
+    }
+  ],
+  "service_memory": {
+    "sample_period_s": 0.2,
+    "samples": 228,
+    "first_gb": {
+      "mlx": 5.8854,
+      "vm": 0.4034,
+      "lima": 0.1134,
+      "ssh": 0.0025,
+      "total": 6.4046
+    },
+    "peak_gb": {
+      "mlx": 6.4663,
+      "vm": 0.4034,
+      "lima": 0.1133,
+      "ssh": 0.0029,
+      "total": 6.9858
+    },
+    "last_gb": {
+      "mlx": 5.9355,
+      "vm": 0.4034,
+      "lima": 0.1134,
+      "ssh": 0.0029,
+      "total": 6.4552
+    },
+    "unit": "decimal GB",
+    "scope": "Mac process footprints charged to the service"
+  }
+}

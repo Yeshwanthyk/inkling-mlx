@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import threading
 
-from pi_context import DEFAULT_AGENT_DIR, MARKER, ROOT, archive_document, load_tokenizer, pi_command
+from pi_context import MARKER, ROOT, archive_document, configure_trial_agent, load_tokenizer, pi_command
 
 
 class RequestRecorder(BaseHTTPRequestHandler):
@@ -44,17 +44,10 @@ def main():
     ap.add_argument("--effort", required=True, choices=("medium", "high"))
     ap.add_argument("--window", type=int, help="test a candidate Pi window in a temporary agent directory")
     args = ap.parse_args()
-    config = json.loads((DEFAULT_AGENT_DIR / "models.json").read_text())
-    provider = config["providers"]["inkling-local"]
-    model = next(item for item in provider["models"] if item["id"] == "inkling-mini")
-    if args.window is not None:
-        model["contextWindow"] = args.window
     tok = load_tokenizer(ROOT / "models/inkling-5.4")
     with HTTPServer(("127.0.0.1", 0), RequestRecorder) as server, tempfile.TemporaryDirectory() as directory:
         agent = Path(directory)
-        provider["baseUrl"] = f"http://127.0.0.1:{server.server_port}/v1"
-        (agent / "models.json").write_text(json.dumps({"providers": {"inkling-local": provider}}))
-        (agent / "settings.json").write_bytes((DEFAULT_AGENT_DIR / "settings.json").read_bytes())
+        window = configure_trial_agent(agent, f"http://127.0.0.1:{server.server_port}", args.window)
         server.requests = []
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -66,7 +59,7 @@ def main():
             server.shutdown()
             thread.join()
     passed = fresh == dict(prompt_tokens=args.tokens, max_tokens=8192, effort=args.effort)
-    print(json.dumps(dict(passed=passed, window=model["contextWindow"], fresh=fresh)))
+    print(json.dumps(dict(passed=passed, window=window, fresh=fresh)))
     return 0 if passed else 1
 
 

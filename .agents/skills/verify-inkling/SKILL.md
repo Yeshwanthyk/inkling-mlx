@@ -41,13 +41,13 @@ To sweep several chunk sizes on one GPU, run:
   --tokens 16384 --effort high --seed 21 --steps 256 128 64 32 --dir .local/sweep-16k
 ```
 
-The command starts one server at a time, retains successful and failed measurements, and ranks matching runs. Repeating the same command resumes completed profiles. Use a fresh directory after changing weights or serving code. An incomplete report or a launch error remains available for diagnosis. The TSV goes to stdout and trial progress goes to stderr. Promote the best passing setting to 65,536 tokens, then exercise a second seed and the other effort. Both drivers select checkpoint budgets of 1,280 MB at 98,304 tokens and 1,536 MB at 131,072 tokens. Shorter trials use 1,024 MB. Set `--prefix-mb` for a matched budget comparison.
+The command starts one server at a time, retains successful and failed measurements, and ranks matching runs. Repeating the same command resumes completed profiles. Use a fresh directory after changing weights or serving code. An incomplete report or a launch error remains available for diagnosis. The TSV goes to stdout and trial progress goes to stderr. Promote the best passing setting to 65,536 tokens, then exercise a second seed and the other effort. Both drivers select checkpoint budgets of 1,280 MB at 98,304 tokens, 1,536 MB at 131,072 and 1,792 MB at 163,840. Shorter trials use 1,024 MB. Set `--prefix-mb` for a matched budget comparison.
 
 ## Evidence
 
 For the 64K release check, use `--tokens 65536 --step 64 --allocator-mb 0 --storage temporary-file --service-memory`. Add `--retry-output-tokens 8192` to exercise Pi’s full output allowance on the same document after its follow-up. The service sampler includes the VM, Lima, and SSH, and records their simultaneous peak with the model.
 
-For long Pi chats, run the CPU [request budget check](features/reasoning.md) before a full GPU pass. On the live pass, give `pi_context.py` the server log to check that Pi requested the full output allowance on the fresh document, follow-up and replay.
+For long Pi chats, run the CPU [request budget check](features/reasoning.md) before a full GPU pass. The isolated `pi_trial.py` drive collects Pi quality, cache behavior, model footprint and whole-service peak in the same pass. On the live pass, give `pi_context.py` the server log to check that Pi requested the full output allowance on the fresh document, follow-up and replay.
 
 The standalone JSON includes the arguments, source hashes, prompt and cache token counts, final answers, prompt seconds, generated-token throughput, first-visible latency and sampled process footprint. A passing long run requires both correct answers, zero fresh cached tokens, a real follow-up hit, normal system memory pressure and at least 100 fresh input tokens/s. Inspect medium and high reasoning separately. Score general answers as well as passkeys. Keep the lower peak only when matched answers and speed survive. A handful of prompts cannot establish equivalence to the original full-precision checkpoint.
 

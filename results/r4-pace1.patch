@@ -1,0 +1,16 @@
+--- a/runtime_mlx/inkling/model.py
++++ b/runtime_mlx/inkling/model.py
+@@ -2150,0 +2151 @@
++        submit_mask = 0 if T >= 16 else 3
+@@ -2163 +2164 @@
+-            if (visit & 3) == 0:
++            if (visit & submit_mask) == 0:
+@@ -2198 +2199 @@
+-            if (visit & 3) == 0:
++            if (visit & submit_mask) == 0:
+@@ -2228 +2229 @@
+-                if (visit & 3) == 0:
++                if (visit & submit_mask) == 0:
+@@ -2246 +2247 @@
+-            if (visit & 3) == 0 and visit < 48:
++            if (visit & submit_mask) == 0 and visit < 48:

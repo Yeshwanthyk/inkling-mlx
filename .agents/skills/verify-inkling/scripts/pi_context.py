@@ -7,7 +7,7 @@ import sys
 import tempfile
 import time
 
-from trial import ROOT
+from trial import CONTEXT_LENGTHS, ROOT
 
 sys.path.insert(0, str(ROOT / "llm.asm/00-engine/tests"))
 from bench_mlx_http import middle_fact
@@ -16,6 +16,18 @@ from recall_fixture import load_tokenizer, make_case, score
 
 DEFAULT_AGENT_DIR = ROOT / ".local/pi-long"
 MARKER = "Reply with just the integer 7."
+
+
+def configure_trial_agent(directory, url, window=None):
+    """Copy only the local Inkling provider into a disposable Pi agent directory."""
+    provider = json.loads((DEFAULT_AGENT_DIR / "models.json").read_text())["providers"]["inkling-local"]
+    model = next(m for m in provider["models"] if m["id"] == "inkling-mini")
+    if window is not None:
+        model["contextWindow"] = window
+    provider["baseUrl"] = url + "/v1"
+    (directory / "models.json").write_text(json.dumps({"providers": {"inkling-local": provider}}))
+    (directory / "settings.json").write_bytes((DEFAULT_AGENT_DIR / "settings.json").read_bytes())
+    return model["contextWindow"]
 
 
 def pi_command(effort, agent_dir, session=None):
@@ -28,7 +40,7 @@ def pi_command(effort, agent_dir, session=None):
 
 
 def ask(args, content, session=None):
-    cmd = pi_command(args.effort, DEFAULT_AGENT_DIR, session)
+    cmd = pi_command(args.effort, args.agent_dir, session)
     start = time.monotonic()
     proc = subprocess.run(cmd, input=content, cwd=ROOT, text=True, capture_output=True, timeout=2100)
     for line in proc.stdout.splitlines():
@@ -59,15 +71,16 @@ def archive_document(tok, tokens, seed, pi_marker_tokens):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--tokens", type=int, choices=(4096, 16384, 65536, 98304, 131072), required=True)
+    ap.add_argument("--tokens", type=int, choices=CONTEXT_LENGTHS, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), required=True)
     ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--agent-dir", type=Path, default=DEFAULT_AGENT_DIR, help="Pi configuration for this trial")
     ap.add_argument("--server-log", type=Path, help="cross-check actual output budgets in the assembly adapter log")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     if args.out.exists():
         ap.error("choose a fresh output filename")
-    if not (ROOT / ".local/pi-long/models.json").exists():
+    if not (args.agent_dir / "models.json").is_file():
         ap.error("run bin/install-pi-model --long-chat first")
     report = dict(passed=False, effort=args.effort, seed=args.seed, tokens=args.tokens,
                   pi_version=subprocess.check_output(["pi", "--version"], text=True).strip())

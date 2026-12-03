@@ -18,22 +18,24 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[4]
 PY = ROOT / ".venv/bin/python"
 TESTS = ROOT / "llm.asm/00-engine/tests"
-CONTEXT_LENGTHS = (4096, 16384, 32768, 65536, 98304, 131072)
+CONTEXT_LENGTHS = (4096, 16384, 32768, 65536, 98304, 131072, 163840)
 
 
 def prefix_budget_mb(tokens, override):
     """Keep enough room for one long file checkpoint while preserving shorter-context controls."""
     if override is not None:
         return override
-    return {98304: 1280, 131072: 1536}.get(tokens, 1024)
+    return {98304: 1280, 131072: 1536, 163840: 1792}.get(tokens, 1024)
 
 
-def profile_identity(model):
+def profile_identity(model, malloc_space_efficient=None):
     files = ("bin/serve", "llm.asm/00-engine/runtime/mlx/serve.py", "llm.asm/00-engine/runtime/mlx/adapter.py",
              "llm.asm/00-engine/runtime/mlx/inkling_cache.py", "llm.asm/00-engine/runtime/http-server/build/asm-llm-server-long")
     runtime = Path(util.find_spec("runtime_mlx").origin).parent
     runtime_files = ("inkling/model.py", "inkling/generate.py", "inkling/fast_kernels.py", "inkling/batch.py")
-    return dict(runtime_sha256={name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+    malloc_policy = os.environ.get("MallocSpaceEfficient", "unset") if malloc_space_efficient is None else str(malloc_space_efficient)
+    return dict(mac_malloc_space_efficient=malloc_policy,
+                runtime_sha256={name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
                                 for name in runtime_files},
                 source_sha256={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files},
                 model_manifest_sha256=hashlib.sha256((model / "manifest.json").read_bytes()).hexdigest())
@@ -56,13 +58,15 @@ def warmup(url):
 
 
 @contextlib.contextmanager
-def server(step, prefix_mb, allocator_mb, log, port, storage, memory_mb=None):
+def server(step, prefix_mb, allocator_mb, log, port, storage, memory_mb=None, malloc_space_efficient=None):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", port))
         port = probe.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
     env = dict(os.environ, INKLING_PORT=str(port), LAMQ_GLOBAL_KV="q4")
+    if malloc_space_efficient is not None:
+        env["MallocSpaceEfficient"] = str(malloc_space_efficient)
     cmd = [ROOT / "bin/serve", "--prefill-step", str(step), "--inkling-prefix-cache-mb", str(prefix_mb),
            "--mlx-cache-mb", str(allocator_mb)]
     if memory_mb is not None:
@@ -122,6 +126,7 @@ def finish_service_sample(proc, path, report):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--malloc-space-efficient", type=int, choices=(0, 1), help="macOS libmalloc policy for the server process")
     ap.add_argument("--output-tokens", type=int, default=2048, choices=range(1,8193), metavar="1..8192")
     ap.add_argument("--retry-output-tokens", type=int, choices=range(1, 8193), metavar="1..8192",
                     help="replay the original document after its follow-up with this output allowance")
@@ -132,7 +137,7 @@ def main():
     ap.add_argument("--step", type=int, required=True)
     ap.add_argument("--effort", choices=("medium", "high"), default="high")
     ap.add_argument("--storage", choices=("memory", "temporary-file"), help="default follows bin/serve")
-    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (128K: 1536, 96K: 1280, shorter: 1024)")
+    ap.add_argument("--prefix-mb", type=int, help="checkpoint budget in decimal MB (160K: 1792, 128K: 1536, 96K: 1280, shorter: 1024)")
     ap.add_argument("--memory-mb", type=int, help="set the optional MLX scheduling guideline in decimal MB")
     ap.add_argument("--allocator-mb", type=int, default=0)
     ap.add_argument("--out", type=Path, required=True)
@@ -157,11 +162,11 @@ def main():
         "power": subprocess.check_output(["pmset", "-g", "batt"], text=True).splitlines()[0],
         "mlx": metadata.version("mlx"),
     }
-    report.update(profile_identity(model))
+    report.update(profile_identity(model, args.malloc_space_efficient))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as cleanup, tempfile.TemporaryFile(mode="w+") as log:
-            with server(args.step, args.prefix_mb, args.allocator_mb, log, args.port, args.storage, args.memory_mb) as (pid, url):
+            with server(args.step, args.prefix_mb, args.allocator_mb, log, args.port, args.storage, args.memory_mb, args.malloc_space_efficient) as (pid, url):
                 if args.service_memory:
                     group_file = Path(folder) / "service.json"
                     watcher = subprocess.Popen([PY, Path(__file__).with_name("service_memory.py"), "--pid", str(pid),

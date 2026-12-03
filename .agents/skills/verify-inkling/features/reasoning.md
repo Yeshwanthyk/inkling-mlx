@@ -36,3 +36,12 @@ Run the CPU budget check first after a Pi upgrade or window change. It sends the
 ```
 
 Pi 1.7.0 estimates fresh input before the model reports usage. On this 131,072-token archive, both 139,264 and 163,840 estimate windows caused Pi to request only one output token. The dedicated profile uses 180,224, a 31-minute idle timeout and a 4,096-token compaction reserve. To reproduce the earlier failure offline, add `--window 139264` to the CPU check. A different document can have a different ratio of characters to Inkling tokens. [Pi output budget](https://github.com/earendil-works/pi/blob/main/packages/ai/src/api/simple-options.ts), [network settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md#network-and-retries).
+
+To measure Pi and whole-service memory in one run, stop the manual listener you own and use the isolated trial. It launches one MLX server behind the original assembly HTTP binary, prepares a temporary Pi configuration for its port, and samples the Mac processes throughout the conversation. It checks the exact document, all three answers, full reply budgets, file-backed hits, no extra checkpoint write, normal pressure and at least 100 fresh input tokens/s. It releases its server and temp directory after collecting the counters. Reuse the pinned long-chat settings by running `bin/install-pi-model --long-chat` before the first trial.
+
+```sh
+PYTHONPATH="$PWD/.local/qualified-runtime" .venv/bin/python .agents/skills/verify-inkling/scripts/pi_trial.py \
+  --tokens 4096 --effort medium --seed 11 --window 180224 --out .local/verify-pi-service-4k.json
+```
+
+`--window` is Pi’s estimate window. `--tokens` is the required server-tokenized document length. `--malloc-space-efficient 1` tests Apple's allocator in the server process while the Pi client retains its own policy.

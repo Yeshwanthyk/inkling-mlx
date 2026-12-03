@@ -1,0 +1,12 @@
+{"profile": "stock", "iteration": 0, "before_mb": 60.7, "loaded_mb": 308.7, "tokens": 16385}
+{"profile": "space", "iteration": 0, "before_mb": 51.2, "loaded_mb": 108.3, "tokens": 16385}
+{"profile": "python", "iteration": 0, "before_mb": 62.7, "loaded_mb": 213.4, "tokens": 16385}
+{"profile": "nano-off", "iteration": 0, "before_mb": 60.6, "loaded_mb": 319.7, "tokens": 16385}
+{"profile": "nano-off", "iteration": 1, "before_mb": 61.9, "loaded_mb": 310.1, "tokens": 16385}
+{"profile": "python", "iteration": 1, "before_mb": 61.7, "loaded_mb": 226.5, "tokens": 16385}
+{"profile": "space", "iteration": 1, "before_mb": 51.3, "loaded_mb": 104.9, "tokens": 16385}
+{"profile": "stock", "iteration": 1, "before_mb": 60.4, "loaded_mb": 313.3, "tokens": 16385}
+{"profile": "stock", "iteration": 2, "before_mb": 60.7, "loaded_mb": 308.6, "tokens": 16385}
+{"profile": "space", "iteration": 2, "before_mb": 51.4, "loaded_mb": 105.0, "tokens": 16385}
+{"profile": "python", "iteration": 2, "before_mb": 61.6, "loaded_mb": 226.2, "tokens": 16385}
+{"profile": "nano-off", "iteration": 2, "before_mb": 60.5, "loaded_mb": 308.5, "tokens": 16385}
