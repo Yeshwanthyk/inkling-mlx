@@ -31,6 +31,16 @@ def request(args, tok, messages, expected_tokens):
                 decode_tokens_per_s=(n-1)/interval if interval and len(marks) == n else None)
 
 
+def middle_fact(content):
+    """Choose a unique archive entry near the center of the document."""
+    records = list(re.finditer(r"Archive entry (\d{5}): ([A-Za-z]+ [A-Za-z]+) recorded", content))
+    frequencies = Counter(m[1] for m in records)
+    match = min((m for m in records if frequencies[m[1]] == 1),
+                key=lambda m: abs(m.start() - len(content) // 2))
+    question = f"Who recorded the cycles in archive entry {match[1]}? Reply with just the person's full name."
+    return question, match[2]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", required=True, help="Local tokenizer directory and served model ID")
@@ -76,16 +86,12 @@ def main():
     row.update(correct=score(row["reply"], expected), expected=expected)
     if args.follow_up:
         # The first answer contains only passkeys. This fact must come from the original document.
-        records = list(re.finditer(r"Archive entry (\d{5}): ([A-Za-z]+ [A-Za-z]+) recorded", content))
-        frequencies = Counter(m[1] for m in records)
-        match = min((m for m in records if frequencies[m[1]] == 1),
-                    key=lambda m: abs(m.start() - len(content) // 2))
-        question = f"Who recorded the cycles in archive entry {match[1]}? Reply with just the person's full name."
+        question, name = middle_fact(content)
         messages += [{"role": "assistant", "content": row["reply"]}, {"role": "user", "content": question}]
         n = len(tok.encode(render(messages), add_special_tokens=False))
         follow = request(args, tok, messages, n)
-        follow.update(question=question, expected=match[2],
-                      correct=follow["reply"].strip(" .\n\t").casefold() == match[2].casefold())
+        follow.update(question=question, expected=name,
+                      correct=follow["reply"].strip(" .\n\t").casefold() == name.casefold())
         row["follow_up"] = follow
     print(json.dumps(row))
 

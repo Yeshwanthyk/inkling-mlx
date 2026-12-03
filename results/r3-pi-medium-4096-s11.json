@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "effort": "medium",
+  "seed": 11,
+  "tokens": 4096,
+  "pi_version": "1.7.0",
+  "expected": [
+    "952505",
+    "626892",
+    "116663"
+  ],
+  "overhead_tokens": 38,
+  "fresh": {
+    "reply": "952505, 626892, 116663",
+    "prompt_tokens": 4096,
+    "cached_tokens": 0,
+    "generated_tokens": 167,
+    "wall_s": 28.391,
+    "correct": true
+  },
+  "follow_up": {
+    "reply": "Ines Park",
+    "prompt_tokens": 4134,
+    "cached_tokens": 4032,
+    "generated_tokens": 82,
+    "wall_s": 4.141,
+    "expected": "Ines Park",
+    "correct": true
+  },
+  "replay": {
+    "reply": "952505, 626892, 116663",
+    "prompt_tokens": 4096,
+    "cached_tokens": 4032,
+    "generated_tokens": 167,
+    "wall_s": 7.068,
+    "correct": true
+  }
+}
