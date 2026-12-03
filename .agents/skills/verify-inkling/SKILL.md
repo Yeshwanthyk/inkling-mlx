@@ -13,6 +13,8 @@ From the checkout root, prepare the pinned environment, model and Lima guest usi
 .venv/bin/python .agents/skills/verify-inkling/scripts/trial.py --tokens 16384 --seed 21 --effort high --step 64 --service-memory --out .local/verify-16k-high.json
 ```
 
+To measure the qualified low-RAM profile, prefix the driver command with `PYTHONPATH="$PWD/.local/qualified-runtime"`. It records the active source hashes. Run `bin/serve --low-ram` for a manual session on the same profile.
+
 The driver starts the real NASM HTTP server and native Metal peer on an available loopback port. It checks the advertised model and completes a warm-up chat before measuring the fresh document. For a manual session, run `bin/serve` in a terminal.
 
 ## Doctor

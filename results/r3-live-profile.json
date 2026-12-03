@@ -1,0 +1,23 @@
+{
+  "launcher": "bin/serve --low-ram",
+  "assembly_profile": "llm.asm/00-engine/runtime/mlx/serve.py",
+  "model_id": "inkling-mini",
+  "prefill_step": 64,
+  "prefix_budget_decimal_mb": 1536,
+  "checkpoint_storage": "temporary-file",
+  "model_manifest_sha256": "d4df32221d66121324e03aad06d72a67bed185df317920bf55368a899e46d6c0",
+  "runtime_sha256": {
+    "inkling/model.py": "19d0131ec2a7354bb33420ee5036f613823591f7151439fe7a04ed18c16a6e6b",
+    "inkling/generate.py": "02cc4856b3c5d04d273e0764223c21297316f857b18b6c2fa07450f8dd948491",
+    "inkling/fast_kernels.py": "67ad7d1856604d79ea17281c5468252fdc76cf1caa58c6c3109443eff90c6d7b",
+    "inkling/batch.py": "eef8504ff364d11616e41141f9c4b6cc94c9f5d9edcdce8beb57869ef9ee046f"
+  },
+  "ready": {
+    "mode": "local",
+    "model": "inkling-mini",
+    "models_route_s": 1.241,
+    "launch_to_answer_s": 6.549,
+    "answer": "4",
+    "correct": true
+  }
+}
